@@ -4,7 +4,17 @@ import http.server
 import json
 import os
 import shutil
+import threading
 import time
+
+_STAT_LOCK = threading.Lock()
+_PREV_SAMPLE = None
+
+
+def _read_cpu_raw():
+    with open("/proc/stat") as f:
+        parts = list(map(int, f.readline().split()[1:8]))
+    return sum(parts), parts[3]
 
 
 def net_bytes():
@@ -22,20 +32,23 @@ def net_bytes():
 
 
 def read_stats():
-    def cpu_times():
-        with open("/proc/stat") as f:
-            parts = list(map(int, f.readline().split()[1:8]))
-        return sum(parts), parts[3]
-
-    t1, i1 = cpu_times()
-    r1, x1 = net_bytes()
-    dt = 0.25
-    time.sleep(dt)
-    t2, i2 = cpu_times()
-    r2, x2 = net_bytes()
+    global _PREV_SAMPLE
+    with _STAT_LOCK:
+        if _PREV_SAMPLE is None:
+            t1, i1 = _read_cpu_raw()
+            r1, x1 = net_bytes()
+            ts1 = time.monotonic()
+            time.sleep(0.08)
+            _PREV_SAMPLE = (t1, i1, r1, x1, ts1)
+        t1, i1, r1, x1, ts1 = _PREV_SAMPLE
+        t2, i2 = _read_cpu_raw()
+        r2, x2 = net_bytes()
+        ts2 = time.monotonic()
+        dt = max(0.05, ts2 - ts1)
+        _PREV_SAMPLE = (t2, i2, r2, x2, ts2)
     cpu_pct = round(100.0 * (1.0 - (i2 - i1) / max(1, t2 - t1)), 1)
-    rx_kbps = round((r2 - r1) / dt / 1024, 1)
-    tx_kbps = round((x2 - x1) / dt / 1024, 1)
+    rx_kbps = round(max(0, r2 - r1) / dt / 1024, 1)
+    tx_kbps = round(max(0, x2 - x1) / dt / 1024, 1)
     try:
         freq_mhz = round(int(open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").read().strip()) / 1000)
     except Exception:
@@ -70,6 +83,7 @@ def read_stats():
         "disk_pct": round(100.0 * du.used / max(1, du.total), 1), "disk_used": round(du.used / (1024**3), 1),
         "disk_avail": round(du.free / (1024**3), 1), "disk_total": round(du.total / (1024**3), 1),
         "net_rx_kbps": rx_kbps, "net_tx_kbps": tx_kbps,
+        "net_rx_mb": round(r2 / 1048576, 1), "net_tx_mb": round(x2 / 1048576, 1),
         "uptime": uptime, "load_avg": load_avg,
     }
 
@@ -79,6 +93,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = json.dumps(read_stats()).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -86,5 +101,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class AgentServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 if __name__ == "__main__":
-    http.server.ThreadingHTTPServer(("0.0.0.0", 8081), Handler).serve_forever()
+    AgentServer(("0.0.0.0", 8081), Handler).serve_forever()

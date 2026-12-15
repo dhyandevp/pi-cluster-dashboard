@@ -9,117 +9,124 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #faf8f5; --surface: #ffffff; --peach-soft: #ffedd5; --amber: #f97316;
-      --burnt: #c2410c; --ink: #18181b; --muted: #71717a; --border: #ece7df; --danger: #dc2626;
+      --bg: #faf8f5; --surface: #ffffff; --sub: #fdf4eb;
+      --ink: #18181b; --muted: #71717a; --border: #ece7df;
+      --amber: #f97316; --burnt: #c2410c; --peach-soft: #ffedd5;
+      --ok: #15803d; --ok-soft: #f0fdf4; --danger: #dc2626;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--ink); min-height: 100vh;
-      font-variant-numeric: tabular-nums; display: flex;
+      font-variant-numeric: tabular-nums; display: flex; line-height: 1.4;
     }
     .sidebar {
-      width: 240px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
-      padding: 28px 16px; display: flex; flex-direction: column; justify-content: space-between;
+      width: 232px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
+      padding: 24px 14px; display: flex; flex-direction: column; justify-content: space-between;
       position: sticky; top: 0; height: 100vh;
     }
     @media (max-width: 980px) {
       body { flex-direction: column; }
-      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 14px 18px; border-right: none; border-bottom: 1px solid var(--border); }
+      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 12px 16px; border-right: none; border-bottom: 1px solid var(--border); }
       .side-links { display: flex; gap: 6px; flex-wrap: wrap; }
       .side-label { display: none; }
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 700; padding: 0 12px 24px; letter-spacing: -0.02em; }
-    .side-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); padding: 14px 14px 8px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 700; padding: 0 10px 20px; letter-spacing: -0.02em; }
+    .side-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 12px 12px 6px; }
     .nav-item {
-      width: 100%; text-align: left; font-family: inherit; font-size: 0.92rem; font-weight: 600;
-      padding: 11px 14px; border-radius: 12px; border: none; background: transparent; color: var(--muted);
-      cursor: pointer; display: flex; align-items: center; gap: 10px; text-decoration: none;
+      width: 100%; text-align: left; font-family: inherit; font-size: 0.875rem; font-weight: 600;
+      padding: 9px 12px; border-radius: 10px; border: none; background: transparent; color: var(--muted);
+      cursor: pointer; display: flex; align-items: center; gap: 8px; text-decoration: none;
       transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .nav-item:hover { background: #fdf4eb; color: var(--ink); }
+    .nav-item:hover { background: var(--sub); color: var(--ink); }
     .nav-item.active { background: var(--amber); color: #fff; }
-    .main { flex: 1; min-width: 0; padding: 28px 34px 48px; display: flex; flex-direction: column; gap: 24px; }
+    .main { flex: 1; min-width: 0; padding: 26px 32px 44px; display: flex; flex-direction: column; gap: 22px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    .topbar h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
-    .top-sub { font-size: 0.9rem; color: var(--muted); margin-top: 4px; }
-    .top-right { display: flex; align-items: center; gap: 14px; }
+    .topbar h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .top-sub { font-size: 0.875rem; color: var(--muted); margin-top: 2px; }
+    .top-right { display: flex; align-items: center; gap: 12px; }
     .switch {
-      width: 42px; height: 24px; border-radius: 999px; background: var(--burnt); position: relative; cursor: pointer;
+      width: 40px; height: 22px; border-radius: 999px; background: var(--burnt); position: relative; cursor: pointer;
       transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .switch.off { background: #d4d4d8; }
-    .switch::after { content: ""; position: absolute; top: 3px; left: 21px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 21px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1); }
     .switch.off::after { left: 3px; }
-    .view { display: none; flex-direction: column; gap: 24px; }
+    .view { display: none; flex-direction: column; gap: 22px; }
     .view.active { display: flex; }
-    .layout { display: grid; grid-template-columns: 1.7fr 0.95fr; gap: 24px; }
-    @media (max-width: 1180px) { .layout { grid-template-columns: 1fr; } }
-    .col { display: flex; flex-direction: column; gap: 24px; }
-    .hero-row { display: grid; grid-template-columns: 0.95fr 0.95fr 1.45fr; gap: 20px; }
-    @media (max-width: 900px) { .hero-row { grid-template-columns: 1fr; } }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; }
-    .card-peach { background: var(--peach-soft); border-color: transparent; display: flex; flex-direction: column; justify-content: space-between; }
-    .icon-sq { width: 42px; height: 42px; border-radius: 12px; background: var(--burnt); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem; }
-    .kpi-big { font-size: 2.3rem; font-weight: 700; letter-spacing: -0.03em; margin: 14px 0 6px; }
-    .stack-2 { display: flex; flex-direction: column; gap: 20px; }
-    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: 1; }
-    .mini-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
-    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 10px; }
-    .card-title { font-size: 1.05rem; font-weight: 700; }
-    .muted { font-size: 0.85rem; color: var(--muted); font-weight: 500; }
-    .mid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-    @media (max-width: 900px) { .mid-row { grid-template-columns: 1fr; } }
-    .svc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    @media (max-width: 600px) { .svc-grid { grid-template-columns: 1fr; } }
-    .svc-tile { background: #fdfaf7; border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .dual { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 1120px) { .dual { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px;
+      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.04);
+    }
+    .node-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    }
+    .node-name { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .node-meta { font-size: 0.84rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; color: var(--burnt); background: var(--peach-soft); padding: 4px 10px; border-radius: 999px; }
+    .bars-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 600px) { .bars-3 { grid-template-columns: 1fr; } }
+    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .stat-top { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--muted); font-weight: 600; }
+    .stat-big { font-size: 1.35rem; font-weight: 700; margin: 6px 0 8px; }
+    .track { height: 7px; background: #ede6dc; border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; background: var(--burnt); border-radius: 999px; transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .fill.amber { background: var(--amber); }
+    .kv-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px;
+      padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    @media (max-width: 600px) { .kv-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kv-k { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+    .kv-v { font-size: 0.95rem; font-weight: 700; margin-top: 2px; }
+    .chart-lbl { font-size: 0.8125rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .chart-svg { width: 100%; height: 84px; display: block; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+    .card-title { font-size: 1rem; font-weight: 700; }
+    .muted { font-size: 0.84rem; color: var(--muted); font-weight: 500; }
+    .svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .svc-tile {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit;
+      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .svc-tile:hover { border-color: var(--amber); }
     .svc-tile-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.95rem; }
-    .bar-row { display: flex; flex-direction: column; gap: 16px; }
-    .bar-head { display: flex; justify-content: space-between; font-size: 0.875rem; font-weight: 600; margin-bottom: 6px; }
-    .bar-track { height: 10px; background: #f3ede5; border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--burnt); border-radius: 999px; transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1); }
-    .bar-fill.amber { background: var(--amber); }
-    .node-mini { display: flex; flex-direction: column; gap: 14px; }
-    .node-item { background: #fdfaf7; border-radius: 14px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .node-item.highlight { background: var(--peach-soft); }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { color: var(--muted); font-weight: 600; }
     tbody tr:last-child td { border-bottom: none; }
-    .status-ok { color: #15803d; font-weight: 600; }
+    .status-ok { color: var(--ok); font-weight: 600; }
     select, input, textarea {
-      font-family: inherit; font-size: 0.875rem; padding: 8px 12px; border-radius: 10px;
+      font-family: inherit; font-size: 0.875rem; padding: 7px 10px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--surface); color: var(--ink);
     }
     textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .btn {
-      font-family: inherit; font-size: 0.8125rem; font-weight: 600; padding: 7px 13px;
+      font-family: inherit; font-size: 0.8125rem; font-weight: 600; padding: 6px 11px;
       border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
       cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
       transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .btn:hover { background: #fdf4eb; }
-    .btn-primary { background: var(--burnt); color: #fff; border-color: var(--burnt); padding: 9px 18px; font-size: 0.875rem; }
+    .btn:hover { background: var(--sub); }
+    .btn-primary { background: var(--burnt); color: #fff; border-color: var(--burnt); padding: 8px 16px; font-size: 0.875rem; }
     .btn-primary:hover { background: #9a3412; }
     .btn-danger { color: var(--danger); }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; align-items: end; }
-    .field { display: flex; flex-direction: column; gap: 6px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
-    .presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
     .msg { font-size: 0.875rem; color: var(--burnt); font-weight: 600; }
     .msg.err { color: var(--danger); }
-    .logs-panel { background: var(--ink); color: #fafafa; border-radius: 16px; padding: 20px; display: none; }
-    .logs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 0.9rem; font-weight: 600; }
+    .logs-panel { background: var(--ink); color: #fafafa; border-radius: 12px; padding: 16px; display: none; }
+    .logs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.875rem; font-weight: 600; }
     .logs-body { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8125rem; white-space: pre-wrap; max-height: 260px; overflow-y: auto; line-height: 1.5; }
-    #tooltip {
-      position: fixed; z-index: 9999; pointer-events: none; display: none;
-      background: #18181b; color: #fff; font-size: 0.8125rem; font-weight: 500;
-      padding: 6px 11px; border-radius: 8px; white-space: nowrap;
-      box-shadow: 0 8px 24px rgba(24, 24, 27, 0.25);
-    }
-    @media (prefers-reduced-motion: reduce) { .switch, .switch::after, .bar-fill, .btn, .nav-item, .svc-tile { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .switch, .switch::after, .fill, .btn, .nav-item, .svc-tile { transition: none; } }
   </style>
 </head>
 <body>
@@ -145,75 +152,103 @@
   <main class="main">
     <header class="topbar">
       <div>
-        <h1>Cluster Dashboard</h1>
-        <div class="top-sub">2-node Raspberry Pi 3 ARM64 Swarm</div>
+        <h1>Cluster Telemetry</h1>
+        <div class="top-sub">Dedicated metrics for pi-manager and pi-worker</div>
       </div>
       <div class="top-right">
         <span class="msg" id="actionMsg"></span>
         <span class="muted">Live</span>
-        <div class="switch" id="liveSwitch" data-tip="Toggle 1.5s live refresh"></div>
+        <div class="switch" id="liveSwitch"></div>
       </div>
     </header>
 
-    <!-- OVERVIEW -->
+    <!-- OVERVIEW: TWO SEPARATE PI SECTIONS -->
     <div class="view active" id="view-overview">
-      <div class="layout">
-        <div class="col">
-          <div class="hero-row">
-            <section class="card card-peach" id="k-cpuBox" data-tip="Average CPU across both Pis">
-              <div class="icon-sq">CPU</div>
-              <div>
-                <div class="kpi-big" id="k-cpu">0%</div>
-                <div class="muted" id="k-cpuSub">Cluster load</div>
-              </div>
-            </section>
-
-            <div class="stack-2">
-              <div class="mini-card" id="k-memBox" data-tip="Physical RAM across both Pis">
-                <div><div class="muted">Cluster RAM</div><div class="mini-val" id="k-mem">—</div></div>
-                <div class="muted" id="k-memSub">—</div>
-              </div>
-              <div class="mini-card" id="k-netBox" data-tip="Live network RX + TX">
-                <div><div class="muted">Network Speed</div><div class="mini-val" id="k-net">—</div></div>
-                <div class="muted" id="k-netSub">—</div>
-              </div>
+      <div class="dual">
+        <section class="card">
+          <div class="node-head">
+            <div><h2 class="node-name">pi-manager</h2><div class="node-meta">192.168.1.15 · Swarm Leader</div></div>
+            <span class="status-dot">Online</span>
+          </div>
+          <div class="bars-3">
+            <div class="stat-box">
+              <div class="stat-top"><span>CPU</span><span id="m-cores">4 cores</span></div>
+              <div class="stat-big" id="m-cpu">0%</div>
+              <div class="track"><div class="fill amber" id="m-cpuBar" style="width:0%"></div></div>
             </div>
-
-            <section class="card">
-              <div class="card-head"><h3 class="card-title">CPU Activity</h3><span class="muted">Live</span></div>
-              <svg style="width:100%;height:135px;display:block" id="areaChart" viewBox="0 0 360 135"></svg>
-            </section>
+            <div class="stat-box">
+              <div class="stat-top"><span>Memory</span><span id="m-memFrac">0 GB</span></div>
+              <div class="stat-big" id="m-mem">0%</div>
+              <div class="track"><div class="fill" id="m-memBar" style="width:0%"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-top"><span>Disk</span><span id="m-diskFrac">0 GB</span></div>
+              <div class="stat-big" id="m-disk">0%</div>
+              <div class="track"><div class="fill" id="m-diskBar" style="width:0%"></div></div>
+            </div>
           </div>
-
-          <div class="mid-row">
-            <section class="card">
-              <div class="card-head"><h3 class="card-title">Published Services</h3><span class="muted">Click to open</span></div>
-              <div class="svc-grid" id="svcCards"></div>
-            </section>
-
-            <section class="card">
-              <div class="card-head"><h3 class="card-title">Cluster Load History</h3><span class="muted">Recent samples</span></div>
-              <svg style="width:100%;height:150px;display:block" id="barChart" viewBox="0 0 340 140"></svg>
-            </section>
+          <div class="kv-grid">
+            <div><div class="kv-k">Temperature</div><div class="kv-v" id="m-temp">—</div></div>
+            <div><div class="kv-k">CPU clock</div><div class="kv-v" id="m-freq">—</div></div>
+            <div><div class="kv-k">Uptime</div><div class="kv-v" id="m-up">—</div></div>
+            <div><div class="kv-k">Net speed (RX / TX)</div><div class="kv-v" id="m-net">—</div></div>
+            <div><div class="kv-k">Net total (RX / TX)</div><div class="kv-v" id="m-netTot">—</div></div>
+            <div><div class="kv-k">Load avg (1m 5m 15m)</div><div class="kv-v" id="m-load">—</div></div>
+            <div><div class="kv-k">Memory free</div><div class="kv-v" id="m-memFree">—</div></div>
+            <div><div class="kv-k">Swap used / total</div><div class="kv-v" id="m-swap">—</div></div>
+            <div><div class="kv-k">Disk available</div><div class="kv-v" id="m-diskAvail">—</div></div>
           </div>
+          <div class="chart-lbl">pi-manager CPU history</div>
+          <svg class="chart-svg" id="m-chart" viewBox="0 0 420 84"></svg>
+        </section>
 
-          <section class="card">
-            <div class="card-head"><h3 class="card-title">Cluster Nodes</h3></div>
-            <table><thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Availability</th></tr></thead><tbody id="nodesBody"></tbody></table>
-          </section>
-        </div>
+        <section class="card">
+          <div class="node-head">
+            <div><h2 class="node-name">pi-worker</h2><div class="node-meta">192.168.1.14 · Swarm Worker</div></div>
+            <span class="status-dot">Online</span>
+          </div>
+          <div class="bars-3">
+            <div class="stat-box">
+              <div class="stat-top"><span>CPU</span><span id="w-cores">4 cores</span></div>
+              <div class="stat-big" id="w-cpu">0%</div>
+              <div class="track"><div class="fill amber" id="w-cpuBar" style="width:0%"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-top"><span>Memory</span><span id="w-memFrac">0 GB</span></div>
+              <div class="stat-big" id="w-mem">0%</div>
+              <div class="track"><div class="fill" id="w-memBar" style="width:0%"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-top"><span>Disk</span><span id="w-diskFrac">0 GB</span></div>
+              <div class="stat-big" id="w-disk">0%</div>
+              <div class="track"><div class="fill" id="w-diskBar" style="width:0%"></div></div>
+            </div>
+          </div>
+          <div class="kv-grid">
+            <div><div class="kv-k">Temperature</div><div class="kv-v" id="w-temp">—</div></div>
+            <div><div class="kv-k">CPU clock</div><div class="kv-v" id="w-freq">—</div></div>
+            <div><div class="kv-k">Uptime</div><div class="kv-v" id="w-up">—</div></div>
+            <div><div class="kv-k">Net speed (RX / TX)</div><div class="kv-v" id="w-net">—</div></div>
+            <div><div class="kv-k">Net total (RX / TX)</div><div class="kv-v" id="w-netTot">—</div></div>
+            <div><div class="kv-k">Load avg (1m 5m 15m)</div><div class="kv-v" id="w-load">—</div></div>
+            <div><div class="kv-k">Memory free</div><div class="kv-v" id="w-memFree">—</div></div>
+            <div><div class="kv-k">Swap used / total</div><div class="kv-v" id="w-swap">—</div></div>
+            <div><div class="kv-k">Disk available</div><div class="kv-v" id="w-diskAvail">—</div></div>
+          </div>
+          <div class="chart-lbl">pi-worker CPU history</div>
+          <svg class="chart-svg" id="w-chart" viewBox="0 0 420 84"></svg>
+        </section>
+      </div>
 
-        <div class="col">
-          <section class="card">
-            <div class="card-head"><h3 class="card-title">Node Resources</h3></div>
-            <div class="bar-row" id="resBars"></div>
-          </section>
-
-          <section class="card">
-            <div class="card-head"><h3 class="card-title">Node Health</h3></div>
-            <div class="node-mini" id="nodeHealth"></div>
-          </section>
-        </div>
+      <div class="dual">
+        <section class="card">
+          <div class="card-head"><h3 class="card-title">Published Services</h3><span class="muted">Click to open</span></div>
+          <div class="svc-grid" id="svcCards"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h3 class="card-title">Cluster Nodes</h3></div>
+          <table><thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Availability</th></tr></thead><tbody id="nodesBody"></tbody></table>
+        </section>
       </div>
     </div>
 
@@ -237,8 +272,8 @@
             <div class="field"><label for="dMem">Memory (MB)</label><input id="dMem" type="number" min="16" max="512" value="64" /></div>
             <div class="field"><label for="dVol">Volume</label><input id="dVol" placeholder="/opt/data:/data" /></div>
           </div>
-          <div class="field" style="margin-top:14px"><label for="dEnv">Env (KEY=VALUE)</label><textarea id="dEnv" rows="2" placeholder="TZ=UTC"></textarea></div>
-          <div style="margin-top:16px"><button type="submit" class="btn btn-primary">Deploy</button></div>
+          <div class="field" style="margin-top:12px"><label for="dEnv">Env (KEY=VALUE)</label><textarea id="dEnv" rows="2" placeholder="TZ=UTC"></textarea></div>
+          <div style="margin-top:14px"><button type="submit" class="btn btn-primary">Deploy</button></div>
         </form>
       </section>
 
@@ -258,37 +293,32 @@
       <section class="card">
         <div class="card-head"><h3 class="card-title">Deploy Stack</h3></div>
         <form id="stackForm">
-          <div class="field" style="max-width:280px;margin-bottom:14px"><label for="sName">Stack name</label><input id="sName" placeholder="my-stack" required /></div>
+          <div class="field" style="max-width:260px;margin-bottom:12px"><label for="sName">Stack name</label><input id="sName" placeholder="my-stack" required /></div>
           <div class="field"><label for="sYaml">Compose YAML</label><textarea id="sYaml" rows="7" required></textarea></div>
-          <div style="margin-top:16px"><button type="submit" class="btn btn-primary">Deploy Stack</button></div>
+          <div style="margin-top:14px"><button type="submit" class="btn btn-primary">Deploy Stack</button></div>
         </form>
       </section>
-      <section class="card">
-        <div class="card-head"><h3 class="card-title">Active Stacks</h3></div>
-        <table><thead><tr><th>Stack</th><th>Services</th><th>Actions</th></tr></thead><tbody id="stacksBody"></tbody></table>
-      </section>
+      <section class="card"><div class="card-head"><h3 class="card-title">Active Stacks</h3></div><table><thead><tr><th>Stack</th><th>Services</th><th>Actions</th></tr></thead><tbody id="stacksBody"></tbody></table></section>
     </div>
 
     <!-- STORAGE -->
     <div class="view" id="view-storage">
       <section class="card">
-        <form id="pullForm" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-          <input id="pImage" placeholder="nginx:alpine" required style="width:280px" />
+        <form id="pullForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <input id="pImage" placeholder="nginx:alpine" required style="width:260px" />
           <button type="submit" class="btn btn-primary">Pull image</button>
           <button type="button" class="btn btn-danger" onclick="pruneSys()">Prune unused</button>
         </form>
       </section>
-      <div class="mid-row">
+      <div class="dual">
         <section class="card"><div class="card-head"><h3 class="card-title">Images</h3></div><table><thead><tr><th>Repository:Tag</th><th>Size</th><th>Actions</th></tr></thead><tbody id="imgsBody"></tbody></table></section>
         <section class="card"><div class="card-head"><h3 class="card-title">Volumes</h3></div><table><thead><tr><th>Volume</th><th>Driver</th></tr></thead><tbody id="volsBody"></tbody></table></section>
       </div>
     </div>
   </main>
 
-  <div id="tooltip"></div>
-
   <script>
-    const hCpu = [], hBar = [];
+    const h = { m: [], w: [] };
     let live = true, demoMode = false;
     const demoState = {
       nodes: [["pi-manager", "Ready", "Active", "Leader"], ["pi-worker", "Ready", "Active", ""]],
@@ -297,28 +327,12 @@
         ["web", "replicated", "2/2", "nginx:alpine", "*:80->80/tcp"]
       ],
       stacks: [["core", "2"]],
-      images: [["gitea/gitea:latest", "img1", "112MB"], ["nginx:alpine", "img2", "24MB"]],
+      images: [["gitea/gitea:latest", "img1", "112.0MB"], ["nginx:alpine", "img2", "24.0MB"]],
       volumes: [["gitea_data", "local"]]
     };
 
     const liveSwitch = document.getElementById("liveSwitch");
     const actionMsg = document.getElementById("actionMsg");
-    const tipEl = document.getElementById("tooltip");
-
-    document.addEventListener("mouseover", (e) => {
-      const t = e.target.closest("[data-tip]");
-      if (!t) { tipEl.style.display = "none"; return; }
-      tipEl.textContent = t.getAttribute("data-tip");
-      tipEl.style.display = "block";
-      const r = t.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
-      let left = Math.min(window.innerWidth - tw - 12, Math.max(12, r.left + r.width / 2 - tw / 2));
-      let top = r.top - th - 10;
-      if (top < 10) top = r.bottom + 10;
-      tipEl.style.left = left + "px"; tipEl.style.top = top + "px";
-    });
-    document.addEventListener("mouseout", (e) => {
-      if (!e.relatedTarget || !e.relatedTarget.closest("[data-tip]")) tipEl.style.display = "none";
-    });
 
     document.querySelectorAll("#navTabs .nav-item").forEach(btn => {
       btn.onclick = () => {
@@ -342,14 +356,15 @@
     }
 
     function simStats(host, baseCpu, freq, baseMem, temp) {
-      const jitter = (n) => +(n + (Math.random() - 0.5) * 4).toFixed(1);
+      const j = (n) => +(n + (Math.random() - 0.5) * 3.5).toFixed(1);
       return {
-        host, cpu_pct: Math.max(2, jitter(baseCpu)), cpu_freq: freq, cpu_count: 4, temp_c: jitter(temp),
-        mem_pct: +((baseMem / 0.88) * 100).toFixed(1), mem_used: baseMem, mem_total: 0.88, mem_free: +(0.88 - baseMem).toFixed(2),
-        swap_used: 0.0, swap_total: 2.88, disk_pct: host === "pi-manager" ? 10.5 : 12.5,
-        disk_used: host === "pi-manager" ? 5.9 : 7.0, disk_avail: 48.0, disk_total: 55.9,
-        net_rx_kbps: Math.max(0.2, jitter(4.2)), net_tx_kbps: Math.max(0.2, jitter(2.8)),
-        uptime: "1h 12m", load_avg: "0.42 0.38 0.35"
+        host, cpu_pct: Math.max(1.2, j(baseCpu)), cpu_freq: freq, cpu_count: 4, temp_c: j(temp),
+        mem_pct: +((baseMem / 0.94) * 100).toFixed(1), mem_used: baseMem, mem_total: 0.94, mem_free: +(0.94 - baseMem).toFixed(2),
+        swap_used: 0.0, swap_total: 2.88, disk_pct: host === "pi-manager" ? 10.2 : 12.1,
+        disk_used: host === "pi-manager" ? 5.7 : 6.8, disk_avail: 48.2, disk_total: 55.9,
+        net_rx_kbps: Math.max(0.2, j(3.4)), net_tx_kbps: Math.max(0.2, j(2.1)),
+        net_rx_mb: host === "pi-manager" ? 42.6 : 18.4, net_tx_mb: host === "pi-manager" ? 29.1 : 12.8,
+        uptime: "1h 12m", load_avg: host === "pi-manager" ? "0.18 0.21 0.19" : "0.14 0.16 0.15"
       };
     }
 
@@ -369,7 +384,7 @@
         poll(); return true;
       }
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) { flash(j.error || "Failed", true); return false; }
       poll(); return true;
     }
@@ -390,7 +405,7 @@
       }
       document.getElementById("logsBody").textContent = "Loading...";
       const r = await fetch(`/api/logs?service=${encodeURIComponent(name)}`);
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       document.getElementById("logsBody").textContent = j.logs || j.error || "";
     }
 
@@ -412,29 +427,53 @@
       if (await postApi("/api/image/pull", { image: document.getElementById("pImage").value.trim() })) { flash("Pulled"); e.target.reset(); }
     };
 
-    function drawArea() {
-      const svg = document.getElementById("areaChart");
-      if (hCpu.length < 2) { svg.replaceChildren(); return; }
-      const max = Math.max(20, ...hCpu);
-      const grid = [0, 0.5, 1].map(f => {
-        const y = 115 - f * 95;
-        return `<line x1="28" y1="${y}" x2="352" y2="${y}" stroke="#ece7df" stroke-width="1"/><text x="0" y="${y + 4}" fill="#71717a" font-size="10">${Math.round(f * max)}%</text>`;
-      }).join("");
-      const pts = hCpu.map((v, i) => [32 + (i / (hCpu.length - 1)) * 316, 115 - (v / max) * 95]);
-      const poly = pts.map(p => p.join(",")).join(" ");
-      const dots = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="#f97316" stroke-width="2"/>`).join("");
-      svg.innerHTML = `${grid}<polygon fill="rgba(249,115,22,0.16)" points="32,115 ${poly} 348,115"/><polyline fill="none" stroke="#f97316" stroke-width="2.2" points="${poly}"/>${dots}`;
+    function svgEl(tag, attrs, text) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+      if (text !== undefined) el.textContent = text;
+      return el;
     }
-    function drawBars() {
-      const svg = document.getElementById("barChart");
-      const vals = hBar.slice(-6);
-      if (!vals.length) { svg.replaceChildren(); return; }
-      const max = Math.max(20, ...vals);
-      svg.innerHTML = vals.map((v, i) => {
-        const h = Math.max(8, (v / max) * 95), x = 22 + i * 52, y = 118 - h;
-        const fill = i === vals.length - 1 ? "#c2410c" : "#f97316";
-        return `<text x="${x + 15}" y="${y - 6}" text-anchor="middle" fill="#71717a" font-size="11" font-weight="600">${v}%</text><rect x="${x}" y="${y}" width="30" height="${h}" rx="8" fill="${fill}"/>`;
-      }).join("");
+    function drawChart(id, arr) {
+      const svg = document.getElementById(id);
+      if (arr.length < 2) { svg.replaceChildren(); return; }
+      const max = Math.max(20, ...arr);
+      const nodes = [];
+      [0, 0.5, 1].forEach(f => {
+        const y = 70 - f * 56;
+        nodes.push(svgEl("line", { x1: 28, y1: y, x2: 416, y2: y, stroke: "#ece7df", "stroke-width": 1 }));
+        nodes.push(svgEl("text", { x: 0, y: y + 4, fill: "#71717a", "font-size": 10 }, Math.round(f * max) + "%"));
+      });
+      const pts = arr.map((v, i) => [32 + (i / (arr.length - 1)) * 380, 70 - (v / max) * 56]);
+      const poly = pts.map(p => p.join(",")).join(" ");
+      nodes.push(svgEl("polygon", { fill: "rgba(249,115,22,0.16)", points: `32,70 ${poly} 412,70` }));
+      nodes.push(svgEl("polyline", { fill: "none", stroke: "#f97316", "stroke-width": 2, points: poly }));
+      pts.forEach(([x, y]) => {
+        nodes.push(svgEl("circle", { cx: x, cy: y, r: 2.8, fill: "#fff", stroke: "#c2410c", "stroke-width": 1.8 }));
+      });
+      svg.replaceChildren(...nodes);
+    }
+
+    function updateNode(p, d) {
+      document.getElementById(p + "-cores").textContent = `${d.cpu_count} cores`;
+      document.getElementById(p + "-cpu").textContent = d.cpu_pct + "%";
+      document.getElementById(p + "-cpuBar").style.width = Math.min(100, d.cpu_pct) + "%";
+      document.getElementById(p + "-mem").textContent = d.mem_pct + "%";
+      document.getElementById(p + "-memFrac").textContent = `${d.mem_used}/${d.mem_total} GB`;
+      document.getElementById(p + "-memBar").style.width = Math.min(100, d.mem_pct) + "%";
+      document.getElementById(p + "-disk").textContent = d.disk_pct + "%";
+      document.getElementById(p + "-diskFrac").textContent = `${d.disk_used}/${d.disk_total} GB`;
+      document.getElementById(p + "-diskBar").style.width = Math.min(100, d.disk_pct) + "%";
+      document.getElementById(p + "-temp").textContent = d.temp_c + " °C";
+      document.getElementById(p + "-freq").textContent = d.cpu_freq;
+      document.getElementById(p + "-up").textContent = d.uptime;
+      document.getElementById(p + "-net").textContent = `↓${d.net_rx_kbps} ↑${d.net_tx_kbps} KB/s`;
+      document.getElementById(p + "-netTot").textContent = `${d.net_rx_mb ?? 0} / ${d.net_tx_mb ?? 0} MB`;
+      document.getElementById(p + "-load").textContent = d.load_avg;
+      document.getElementById(p + "-memFree").textContent = d.mem_free + " GB";
+      document.getElementById(p + "-swap").textContent = `${d.swap_used} / ${d.swap_total} GB`;
+      document.getElementById(p + "-diskAvail").textContent = d.disk_avail + " GB";
+      h[p].push(d.cpu_pct); if (h[p].length > 16) h[p].shift();
+      drawChart(p + "-chart", h[p]);
     }
 
     function tdText(text, cls) { const td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text; return td; }
@@ -446,42 +485,6 @@
     function makeLink(label, port, cls = "btn") {
       const a = document.createElement("a"); a.className = cls; a.href = `${location.protocol}//${location.hostname || "localhost"}:${port}/`;
       a.target = "_blank"; a.rel = "noopener"; a.textContent = label; return a;
-    }
-
-    function renderOverview(rm, rw) {
-      const avgCpu = ((rm.cpu_pct + rw.cpu_pct) / 2).toFixed(1);
-      const totUsed = rm.mem_used + rw.mem_used, totMem = rm.mem_total + rw.mem_total;
-      const totNet = (rm.net_rx_kbps + rm.net_tx_kbps + rw.net_rx_kbps + rw.net_tx_kbps).toFixed(1);
-      document.getElementById("k-cpu").textContent = avgCpu + "%";
-      document.getElementById("k-cpuSub").textContent = `Mgr ${rm.cpu_pct}% · Wrk ${rw.cpu_pct}%`;
-      document.getElementById("k-mem").textContent = `${totUsed.toFixed(2)} GB`;
-      document.getElementById("k-memSub").textContent = `of ${totMem.toFixed(2)} GB`;
-      document.getElementById("k-net").textContent = `${totNet} KB/s`;
-      document.getElementById("k-netSub").textContent = `↓${(rm.net_rx_kbps + rw.net_rx_kbps).toFixed(1)} ↑${(rm.net_tx_kbps + rw.net_tx_kbps).toFixed(1)}`;
-      hCpu.push(Number(avgCpu)); if (hCpu.length > 10) hCpu.shift();
-      hBar.push(Math.round(Number(avgCpu))); if (hBar.length > 6) hBar.shift();
-      drawArea(); drawBars();
-
-      const bars = [
-        ["pi-manager CPU", rm.cpu_pct, false], ["pi-worker CPU", rw.cpu_pct, true],
-        ["pi-manager RAM", rm.mem_pct, false], ["pi-worker RAM", rw.mem_pct, true],
-        ["pi-manager Disk", rm.disk_pct, false], ["pi-worker Disk", rw.disk_pct, true]
-      ];
-      document.getElementById("resBars").innerHTML = bars.map(([lbl, pct, isAmb]) => `
-        <div>
-          <div class="bar-head"><span>${lbl}</span><span>${pct}%</span></div>
-          <div class="bar-track"><div class="bar-fill ${isAmb ? "amber" : ""}" style="width:${Math.min(100, pct)}%"></div></div>
-        </div>`).join("");
-
-      document.getElementById("nodeHealth").innerHTML = `
-        <div class="node-item highlight" data-tip="Load ${rm.load_avg} · Swap ${rm.swap_used}/${rm.swap_total} GB">
-          <div><strong>pi-manager</strong><div class="muted">${rm.cpu_freq} · Uptime ${rm.uptime}</div></div>
-          <strong>${rm.temp_c}°C</strong>
-        </div>
-        <div class="node-item" data-tip="Load ${rw.load_avg} · Swap ${rw.swap_used}/${rw.swap_total} GB">
-          <div><strong>pi-worker</strong><div class="muted">${rw.cpu_freq} · Uptime ${rw.uptime}</div></div>
-          <strong>${rw.temp_c}°C</strong>
-        </div>`;
     }
 
     function renderNodes(nodes) {
@@ -509,9 +512,13 @@
           const card = document.createElement("a");
           card.className = "svc-tile"; card.href = `${location.protocol}//${location.hostname || "localhost"}:${p}/`;
           card.target = "_blank"; card.rel = "noopener";
-          card.innerHTML = `<div class="svc-tile-top"><span></span><span>:${p} ↗</span></div><div class="muted"></div>`;
-          card.querySelector(".svc-tile-top span").textContent = name;
-          card.querySelector(".muted").textContent = `${rep} · ${img}`;
+          const top = document.createElement("div"); top.className = "svc-tile-top";
+          const s1 = document.createElement("span"); s1.textContent = name;
+          const s2 = document.createElement("span"); s2.textContent = `:${p} ↗`;
+          top.append(s1, s2);
+          const sub = document.createElement("div"); sub.className = "muted";
+          sub.textContent = `${rep} · ${img}`;
+          card.append(top, sub);
           svcCards.push(card);
         });
         const tr = document.createElement("tr"), tdPort = document.createElement("td");
@@ -544,25 +551,28 @@
     async function poll() {
       try {
         if (!demoMode) {
-          const r1 = await fetch("/api/stats?node=pi-manager");
-          if (r1.ok) {
-            const rm = await r1.json();
-            const rw = await fetch("/api/stats?node=pi-worker").then(r => r.json());
-            renderOverview(rm, rw); renderNodes(rm.swarm_nodes); renderServices(rm.swarm_services); renderResources(rm);
+          const r = await fetch("/api/stats");
+          if (r.ok) {
+            const d = await r.json();
+            if (d.manager) updateNode("m", d.manager);
+            if (d.worker) updateNode("w", d.worker);
+            renderNodes(d.swarm_nodes);
+            renderServices(d.swarm_services);
+            renderResources(d);
             return;
           }
         }
       } catch (e) {}
       demoMode = true;
       document.getElementById("modeTag").textContent = "Demo mode (simulated)";
-      const rm = simStats("pi-manager", 24, "1200 MHz", 0.34, 41.2);
-      rm.swarm_nodes = demoState.nodes; rm.swarm_services = demoState.services;
-      rm.stacks = demoState.stacks; rm.images = demoState.images; rm.volumes = demoState.volumes;
-      const rw = simStats("pi-worker", 16, "1300 MHz", 0.31, 37.8);
-      renderOverview(rm, rw); renderNodes(rm.swarm_nodes); renderServices(rm.swarm_services); renderResources(rm);
+      const rm = simStats("pi-manager", 4.2, "1200 MHz", 0.30, 38.4);
+      const rw = simStats("pi-worker", 3.1, "1300 MHz", 0.31, 37.6);
+      updateNode("m", rm); updateNode("w", rw);
+      renderNodes(demoState.nodes); renderServices(demoState.services); renderResources(demoState);
     }
     poll();
-    setInterval(() => { if (live) poll(); }, 1500);
+    setInterval(() => { if (live && !document.hidden) poll(); }, 2000);
+    document.addEventListener("visibilitychange", () => { if (live && !document.hidden) poll(); });
   </script>
 </body>
 </html>

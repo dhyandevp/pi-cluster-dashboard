@@ -1,18 +1,19 @@
 # Pi Cluster Dashboard
 
-Ultra-lightweight (~22 MB RAM) Docker Swarm & Raspberry Pi cluster monitoring and management dashboard built with Python stdlib and zero build steps.
+Ultra-lightweight (~22 MB RAM, Python stdlib only) Docker Swarm & Raspberry Pi cluster monitoring and management dashboard with dedicated per-node telemetry sections and zero build steps.
 
 ## Features
-- **Live Node Telemetry**: CPU %, RAM, Disk, Temperature, CPU Frequency, Swap, Uptime, Load Average, and live Network RX/TX speed (`KB/s`).
-- **Swarm Management**: Scale services (`-`/`+`), restart, view live logs, deploy containers (with quick ARM64 templates), deploy Compose stacks, pull/prune images, and toggle node `Active` / `Drain`.
-- **Instant Demo Mode**: Open `index.html` directly in a browser or run `python3 server.py --demo` with zero Raspberry Pi hardware required.
+- **Side-by-Side Per-Node Sections (`pi-manager` & `pi-worker`)**: Displays CPU %, cores, clock speed, temperature, RAM used/total/free, Swap, Disk used/total/available, live Network RX/TX speed & totals, Uptime, Load Average, and per-node CPU history SVG graphs directly inline.
+- **Zero-Subprocess Docker Polling**: Reads `/var/run/docker.sock` directly over a Unix domain socket with an 8-second in-memory cache and instant invalidation on control actions, plus non-blocking CPU/network delta sampling.
+- **Swarm Management**: Scale services (`-`/`+`), restart, inspect live logs, deploy containers (with ARM64 presets), deploy Compose stacks, pull/prune images, and toggle node `Active` / `Drain`.
+- **Password-Free Demo Mode**: Open `index.html` directly in a browser or run `python3 server.py --demo` with simulated cluster telemetry.
 
 ## Quick Demo
 ```bash
-python3 server.py --demo
+python3 -OO server.py --demo
 # Open http://localhost:8080/
 ```
 
 ## Live Cluster Setup
-1. Run `python3 agent.py` on your worker node (`:8081`).
-2. Run `PI_WORKER_URL=http://<WORKER_IP>:8081/ python3 server.py` on your Swarm manager (`:8080`).
+1. Run `python3 -OO agent.py` on your worker node (`:8081`).
+2. Run `PI_WORKER_URL=http://<WORKER_IP>:8081/ python3 -OO server.py` on your Swarm manager (`:8080`).

@@ -1,25 +1,38 @@
 #!/usr/bin/env python3
 """Lightweight Raspberry Pi Docker Swarm Dashboard & Management Server."""
 import argparse
+import http.client
 import http.server
 import json
 import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.parse
 import urllib.request
 
 SAFE_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$")
-SAFE_ENV = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}=[^\r\n\0]{0,512}$")
-SAFE_VOL = re.compile(r"^/[a-zA-Z0-9._/-]{1,128}:/[a-zA-Z0-9._/-]{1,128}$")
 MAX_BODY = 32768
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEMO_MODE = False
 WORKER_URL = os.environ.get("PI_WORKER_URL", "http://192.168.1.14:8081/")
+
+_STAT_LOCK = threading.Lock()
+_PREV_SAMPLE = None
+_DOCKER_LOCK = threading.Lock()
+_DOCKER_CACHE = {"ts": 0.0, "data": None}
+DOCKER_CACHE_TTL = 8.0
+
+
+def _read_cpu_raw():
+    with open("/proc/stat") as f:
+        parts = list(map(int, f.readline().split()[1:8]))
+    return sum(parts), parts[3]
 
 
 def net_bytes():
@@ -37,20 +50,23 @@ def net_bytes():
 
 
 def read_local_stats():
-    def cpu_times():
-        with open("/proc/stat") as f:
-            parts = list(map(int, f.readline().split()[1:8]))
-        return sum(parts), parts[3]
-
-    t1, i1 = cpu_times()
-    r1, x1 = net_bytes()
-    dt = 0.25
-    time.sleep(dt)
-    t2, i2 = cpu_times()
-    r2, x2 = net_bytes()
+    global _PREV_SAMPLE
+    with _STAT_LOCK:
+        if _PREV_SAMPLE is None:
+            t1, i1 = _read_cpu_raw()
+            r1, x1 = net_bytes()
+            ts1 = time.monotonic()
+            time.sleep(0.08)
+            _PREV_SAMPLE = (t1, i1, r1, x1, ts1)
+        t1, i1, r1, x1, ts1 = _PREV_SAMPLE
+        t2, i2 = _read_cpu_raw()
+        r2, x2 = net_bytes()
+        ts2 = time.monotonic()
+        dt = max(0.05, ts2 - ts1)
+        _PREV_SAMPLE = (t2, i2, r2, x2, ts2)
     cpu_pct = round(100.0 * (1.0 - (i2 - i1) / max(1, t2 - t1)), 1)
-    rx_kbps = round((r2 - r1) / dt / 1024, 1)
-    tx_kbps = round((x2 - x1) / dt / 1024, 1)
+    rx_kbps = round(max(0, r2 - r1) / dt / 1024, 1)
+    tx_kbps = round(max(0, x2 - x1) / dt / 1024, 1)
     try:
         freq_mhz = round(int(open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq").read().strip()) / 1000)
     except Exception:
@@ -85,47 +101,117 @@ def read_local_stats():
         "disk_pct": round(100.0 * du.used / max(1, du.total), 1), "disk_used": round(du.used / (1024**3), 1),
         "disk_avail": round(du.free / (1024**3), 1), "disk_total": round(du.total / (1024**3), 1),
         "net_rx_kbps": rx_kbps, "net_tx_kbps": tx_kbps,
+        "net_rx_mb": round(r2 / 1048576, 1), "net_tx_mb": round(x2 / 1048576, 1),
         "uptime": uptime, "load_avg": load_avg,
     }
 
 
-def read_swarm():
+class _UnixConn(http.client.HTTPConnection):
+    def __init__(self):
+        super().__init__("localhost", timeout=2)
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(2)
+        self.sock.connect("/var/run/docker.sock")
+
+
+def _docker_get(path):
+    c = _UnixConn()
     try:
-        nodes = subprocess.check_output(
-            ["docker", "node", "ls", "--format", "{{.Hostname}}|{{.Status}}|{{.Availability}}|{{.ManagerStatus}}"], timeout=2
-        ).decode().strip().splitlines()
-        svcs = subprocess.check_output(
-            ["docker", "service", "ls", "--format", "{{.Name}}|{{.Mode}}|{{.Replicas}}|{{.Image}}|{{.Ports}}"], timeout=2
-        ).decode().strip().splitlines()
-        return [n.split("|") for n in nodes], [s.split("|") for s in svcs]
-    except Exception:
-        return [], []
+        c.request("GET", path)
+        return json.loads(c.getresponse().read().decode())
+    finally:
+        c.close()
 
 
-def read_resources():
+def _fmt_size(n):
+    mb = n / 1048576.0
+    return f"{mb / 1024:.2f}GB" if mb >= 1000 else f"{mb:.1f}MB"
+
+
+def read_docker_inventory(force=False):
+    now = time.monotonic()
+    with _DOCKER_LOCK:
+        if not force and _DOCKER_CACHE["data"] is not None and (now - _DOCKER_CACHE["ts"]) < DOCKER_CACHE_TTL:
+            return _DOCKER_CACHE["data"]
     try:
-        imgs = subprocess.check_output(["docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}|{{.ID}}|{{.Size}}"], timeout=2).decode().strip().splitlines()
-        vols = subprocess.check_output(["docker", "volume", "ls", "--format", "{{.Name}}|{{.Driver}}"], timeout=2).decode().strip().splitlines()
-        stacks = subprocess.check_output(["docker", "stack", "ls", "--format", "{{.Name}}|{{.Services}}"], timeout=2).decode().strip().splitlines()
-        return [i.split("|") for i in imgs if i], [v.split("|") for v in vols if v], [s.split("|") for s in stacks if s]
+        raw_nodes = _docker_get("/nodes") or []
+        raw_svcs = _docker_get("/services?status=true") or []
+        raw_imgs = _docker_get("/images/json") or []
+        raw_vols = (_docker_get("/volumes") or {}).get("Volumes") or []
+
+        nodes = []
+        for n in raw_nodes:
+            host = n.get("Description", {}).get("Hostname", "")
+            status = (n.get("Status", {}).get("State") or "").capitalize()
+            avail = (n.get("Spec", {}).get("Availability") or "").capitalize()
+            mgr = n.get("ManagerStatus") or {}
+            role = "Leader" if mgr.get("Leader") else ("Reachable" if mgr else "")
+            nodes.append([host, status, avail, role])
+        nodes.sort(key=lambda x: (0 if x[3] == "Leader" else 1, x[0]))
+
+        svcs, stack_counts = [], {}
+        for s in raw_svcs:
+            spec = s.get("Spec", {})
+            name = spec.get("Name", "")
+            stk = (spec.get("Labels") or {}).get("com.docker.stack.namespace")
+            if stk:
+                stack_counts[stk] = stack_counts.get(stk, 0) + 1
+            mode = "global" if "Global" in (spec.get("Mode") or {}) else "replicated"
+            st = s.get("ServiceStatus") or {}
+            rep = f"{st.get('RunningTasks', 0)}/{st.get('DesiredTasks', 0)}"
+            img = (spec.get("TaskTemplate", {}).get("ContainerSpec", {}).get("Image") or "").split("@", 1)[0]
+            ports = ",".join(
+                f"*:{p['PublishedPort']}->{p['TargetPort']}/{p.get('Protocol', 'tcp')}"
+                for p in (s.get("Endpoint", {}).get("Ports") or [])
+                if p.get("PublishedPort")
+            )
+            svcs.append([name, mode, rep, img, ports])
+        svcs.sort(key=lambda x: x[0])
+
+        imgs = []
+        for im in raw_imgs:
+            tags = im.get("RepoTags") or ["<none>:<none>"]
+            sid = (im.get("Id") or "").split(":", 1)[-1][:12]
+            sz = _fmt_size(int(im.get("Size", 0)))
+            for t in tags:
+                imgs.append([t, sid, sz])
+        vols = [[v.get("Name", ""), v.get("Driver", "local")] for v in raw_vols]
+        stacks = [[k, str(v)] for k, v in sorted(stack_counts.items())]
+        data = {"swarm_nodes": nodes, "swarm_services": svcs, "images": imgs, "volumes": vols, "stacks": stacks}
+        with _DOCKER_LOCK:
+            _DOCKER_CACHE["data"] = data
+            _DOCKER_CACHE["ts"] = time.monotonic()
+        return data
     except Exception:
-        return [], [], []
+        with _DOCKER_LOCK:
+            if _DOCKER_CACHE["data"] is not None:
+                return _DOCKER_CACHE["data"]
+        return {"swarm_nodes": [], "swarm_services": [], "images": [], "volumes": [], "stacks": []}
 
 
-def demo_payload(node):
-    base = 24.0 if node == "pi-manager" else 16.0
-    cpu = round(max(2.0, base + random.uniform(-4, 6)), 1)
-    mem_used = 0.34 if node == "pi-manager" else 0.31
+def demo_node(node):
+    base = 5.4 if node == "pi-manager" else 3.8
+    cpu = round(max(1.2, base + random.uniform(-1.8, 3.2)), 1)
+    mem_used = 0.30 if node == "pi-manager" else 0.31
     return {
         "host": node, "cpu_pct": cpu, "cpu_freq": "1200 MHz" if node == "pi-manager" else "1300 MHz",
-        "cpu_count": 4, "temp_c": round(40.0 + random.uniform(-1, 2), 1),
-        "mem_pct": round(100 * mem_used / 0.88, 1), "mem_used": mem_used, "mem_total": 0.88, "mem_free": round(0.88 - mem_used, 2),
-        "swap_used": 0.0, "swap_total": 2.88, "disk_pct": 10.5, "disk_used": 5.9, "disk_avail": 48.0, "disk_total": 55.9,
-        "net_rx_kbps": round(random.uniform(1.2, 8.5), 1), "net_tx_kbps": round(random.uniform(0.8, 5.2), 1),
-        "uptime": "1h 12m", "load_avg": "0.42 0.38 0.35",
+        "cpu_count": 4, "temp_c": round(38.2 + random.uniform(-0.8, 1.2), 1),
+        "mem_pct": round(100 * mem_used / 0.94, 1), "mem_used": mem_used, "mem_total": 0.94, "mem_free": round(0.94 - mem_used, 2),
+        "swap_used": 0.0, "swap_total": 2.88, "disk_pct": 10.2 if node == "pi-manager" else 12.1,
+        "disk_used": 5.7 if node == "pi-manager" else 6.8, "disk_avail": 48.2, "disk_total": 55.9,
+        "net_rx_kbps": round(random.uniform(0.6, 4.5), 1), "net_tx_kbps": round(random.uniform(0.4, 3.2), 1),
+        "net_rx_mb": 42.6 if node == "pi-manager" else 18.4, "net_tx_mb": 29.1 if node == "pi-manager" else 12.8,
+        "uptime": "1h 12m", "load_avg": "0.18 0.21 0.19" if node == "pi-manager" else "0.14 0.16 0.15",
+    }
+
+
+def demo_inventory():
+    return {
         "swarm_nodes": [["pi-manager", "Ready", "Active", "Leader"], ["pi-worker", "Ready", "Active", ""]],
         "swarm_services": [["gitea", "replicated", "1/1", "gitea/gitea:latest", "*:3000->3000/tcp"], ["web", "replicated", "2/2", "nginx:alpine", "*:80->80/tcp"]],
-        "images": [["gitea/gitea:latest", "img1", "112MB"], ["nginx:alpine", "img2", "24MB"]],
+        "images": [["gitea/gitea:latest", "img1", "112.0MB"], ["nginx:alpine", "img2", "24.0MB"]],
         "volumes": [["gitea_data", "local"]], "stacks": [["core", "2"]],
     }
 
@@ -150,20 +236,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.wfile.write(body)
         if parsed.path == "/api/stats":
             qs = urllib.parse.parse_qs(parsed.query)
-            node = qs.get("node", ["pi-manager"])[0]
+            node = qs.get("node", ["all"])[0]
             if DEMO_MODE:
-                return self.send_json(200, demo_payload(node))
+                inv = demo_inventory()
+                if node in ("pi-manager", "pi-worker"):
+                    out = demo_node(node)
+                else:
+                    out = {"manager": demo_node("pi-manager"), "worker": demo_node("pi-worker")}
+                out.update(inv)
+                return self.send_json(200, out)
+            inv = read_docker_inventory()
             if node == "pi-worker":
                 try:
                     data = json.loads(urllib.request.urlopen(WORKER_URL, timeout=2).read().decode())
                 except Exception:
-                    data = read_local_stats()
-            else:
+                    return self.send_json(503, {"error": "Worker agent unavailable"})
+                data.update(inv)
+                return self.send_json(200, data)
+            if node == "pi-manager":
                 data = read_local_stats()
-            nodes, svcs = read_swarm()
-            imgs, vols, stacks = read_resources()
-            data.update({"swarm_nodes": nodes, "swarm_services": svcs, "images": imgs, "volumes": vols, "stacks": stacks})
-            return self.send_json(200, data)
+                data.update(inv)
+                return self.send_json(200, data)
+            mgr = read_local_stats()
+            try:
+                wrk = json.loads(urllib.request.urlopen(WORKER_URL, timeout=2).read().decode())
+            except Exception:
+                wrk = None
+            out = {"manager": mgr, "worker": wrk}
+            out.update(inv)
+            return self.send_json(200, out)
         if parsed.path == "/api/logs":
             qs = urllib.parse.parse_qs(parsed.query)
             svc = qs.get("service", [""])[0]
@@ -218,6 +319,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 res = subprocess.run(["docker", "node", "update", "--availability", avail, "--", node], capture_output=True, text=True, timeout=10)
             elif parsed.path == "/api/stack/deploy":
                 name, yaml_body = str(payload.get("name", "")), str(payload.get("yaml", ""))
+                if not SAFE_NAME.match(name) or not yaml_body.strip():
+                    return self.send_json(400, {"error": "Invalid stack name or YAML"})
                 with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as tf:
                     tf.write(yaml_body)
                     tmp_path = tf.name
@@ -226,15 +329,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 finally:
                     os.unlink(tmp_path)
             elif parsed.path == "/api/stack/remove":
-                res = subprocess.run(["docker", "stack", "rm", "--", str(payload.get("name", ""))], capture_output=True, text=True, timeout=15)
+                name = str(payload.get("name", ""))
+                if not SAFE_NAME.match(name):
+                    return self.send_json(400, {"error": "Invalid stack name"})
+                res = subprocess.run(["docker", "stack", "rm", "--", name], capture_output=True, text=True, timeout=15)
             elif parsed.path == "/api/image/pull":
-                res = subprocess.run(["docker", "pull", "--", str(payload.get("image", ""))], capture_output=True, text=True, timeout=120)
+                image = str(payload.get("image", ""))
+                if not SAFE_NAME.match(image):
+                    return self.send_json(400, {"error": "Invalid image name"})
+                res = subprocess.run(["docker", "pull", "--", image], capture_output=True, text=True, timeout=120)
             elif parsed.path == "/api/image/remove":
-                res = subprocess.run(["docker", "image", "rm", "--", str(payload.get("id", ""))], capture_output=True, text=True, timeout=15)
+                img_id = str(payload.get("id", ""))
+                if not SAFE_NAME.match(img_id):
+                    return self.send_json(400, {"error": "Invalid image ID"})
+                res = subprocess.run(["docker", "image", "rm", "--", img_id], capture_output=True, text=True, timeout=15)
             elif parsed.path == "/api/system/prune":
                 res = subprocess.run(["docker", "system", "prune", "-f"], capture_output=True, text=True, timeout=30)
             else:
                 return self.send_json(404, {"error": "Unknown endpoint"})
+            with _DOCKER_LOCK:
+                _DOCKER_CACHE["ts"] = 0.0
             if res.returncode != 0:
                 return self.send_json(400, {"error": res.stderr.strip() or res.stdout.strip()})
             return self.send_json(200, {"ok": True})
@@ -245,10 +359,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--demo", action="store_true", help="Run with simulated 2-node cluster data")
     p.add_argument("--port", type=int, default=8080)
     args = p.parse_args()
     DEMO_MODE = args.demo
-    http.server.ThreadingHTTPServer(("0.0.0.0", args.port), Handler).serve_forever()
+    Server(("0.0.0.0", args.port), Handler).serve_forever()
