@@ -1,0 +1,5 @@
+.auth
+.secret
+.token
+__pycache__/
+*.pyc

@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pi Cluster Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #faf8f5; --surface: #ffffff; --peach-soft: #ffedd5; --amber: #f97316;
+      --burnt: #c2410c; --ink: #18181b; --muted: #71717a; --border: #ece7df; --danger: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--ink); min-height: 100vh;
+      font-variant-numeric: tabular-nums; display: flex;
+    }
+    .sidebar {
+      width: 240px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
+      padding: 28px 16px; display: flex; flex-direction: column; justify-content: space-between;
+      position: sticky; top: 0; height: 100vh;
+    }
+    @media (max-width: 980px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 14px 18px; border-right: none; border-bottom: 1px solid var(--border); }
+      .side-links { display: flex; gap: 6px; flex-wrap: wrap; }
+      .side-label { display: none; }
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 700; padding: 0 12px 24px; letter-spacing: -0.02em; }
+    .side-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); padding: 14px 14px 8px; }
+    .nav-item {
+      width: 100%; text-align: left; font-family: inherit; font-size: 0.92rem; font-weight: 600;
+      padding: 11px 14px; border-radius: 12px; border: none; background: transparent; color: var(--muted);
+      cursor: pointer; display: flex; align-items: center; gap: 10px; text-decoration: none;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-item:hover { background: #fdf4eb; color: var(--ink); }
+    .nav-item.active { background: var(--amber); color: #fff; }
+    .main { flex: 1; min-width: 0; padding: 28px 34px 48px; display: flex; flex-direction: column; gap: 24px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .topbar h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+    .top-sub { font-size: 0.9rem; color: var(--muted); margin-top: 4px; }
+    .top-right { display: flex; align-items: center; gap: 14px; }
+    .switch {
+      width: 42px; height: 24px; border-radius: 999px; background: var(--burnt); position: relative; cursor: pointer;
+      transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .switch.off { background: #d4d4d8; }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 21px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .switch.off::after { left: 3px; }
+    .view { display: none; flex-direction: column; gap: 24px; }
+    .view.active { display: flex; }
+    .layout { display: grid; grid-template-columns: 1.7fr 0.95fr; gap: 24px; }
+    @media (max-width: 1180px) { .layout { grid-template-columns: 1fr; } }
+    .col { display: flex; flex-direction: column; gap: 24px; }
+    .hero-row { display: grid; grid-template-columns: 0.95fr 0.95fr 1.45fr; gap: 20px; }
+    @media (max-width: 900px) { .hero-row { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; }
+    .card-peach { background: var(--peach-soft); border-color: transparent; display: flex; flex-direction: column; justify-content: space-between; }
+    .icon-sq { width: 42px; height: 42px; border-radius: 12px; background: var(--burnt); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem; }
+    .kpi-big { font-size: 2.3rem; font-weight: 700; letter-spacing: -0.03em; margin: 14px 0 6px; }
+    .stack-2 { display: flex; flex-direction: column; gap: 20px; }
+    .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: 1; }
+    .mini-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 10px; }
+    .card-title { font-size: 1.05rem; font-weight: 700; }
+    .muted { font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    .mid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 900px) { .mid-row { grid-template-columns: 1fr; } }
+    .svc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 600px) { .svc-grid { grid-template-columns: 1fr; } }
+    .svc-tile { background: #fdfaf7; border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .svc-tile:hover { border-color: var(--amber); }
+    .svc-tile-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.95rem; }
+    .bar-row { display: flex; flex-direction: column; gap: 16px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.875rem; font-weight: 600; margin-bottom: 6px; }
+    .bar-track { height: 10px; background: #f3ede5; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--burnt); border-radius: 999px; transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .bar-fill.amber { background: var(--amber); }
+    .node-mini { display: flex; flex-direction: column; gap: 14px; }
+    .node-item { background: #fdfaf7; border-radius: 14px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .node-item.highlight { background: var(--peach-soft); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; }
+    tbody tr:last-child td { border-bottom: none; }
+    .status-ok { color: #15803d; font-weight: 600; }
+    select, input, textarea {
+      font-family: inherit; font-size: 0.875rem; padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    }
+    textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      font-family: inherit; font-size: 0.8125rem; font-weight: 600; padding: 7px 13px;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn:hover { background: #fdf4eb; }
+    .btn-primary { background: var(--burnt); color: #fff; border-color: var(--burnt); padding: 9px 18px; font-size: 0.875rem; }
+    .btn-primary:hover { background: #9a3412; }
+    .btn-danger { color: var(--danger); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
+    .presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .msg { font-size: 0.875rem; color: var(--burnt); font-weight: 600; }
+    .msg.err { color: var(--danger); }
+    .logs-panel { background: var(--ink); color: #fafafa; border-radius: 16px; padding: 20px; display: none; }
+    .logs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 0.9rem; font-weight: 600; }
+    .logs-body { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8125rem; white-space: pre-wrap; max-height: 260px; overflow-y: auto; line-height: 1.5; }
+    #tooltip {
+      position: fixed; z-index: 9999; pointer-events: none; display: none;
+      background: #18181b; color: #fff; font-size: 0.8125rem; font-weight: 500;
+      padding: 6px 11px; border-radius: 8px; white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(24, 24, 27, 0.25);
+    }
+    @media (prefers-reduced-motion: reduce) { .switch, .switch::after, .bar-fill, .btn, .nav-item, .svc-tile { transition: none; } }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <img src="https://upload.wikimedia.org/wikipedia/en/c/cb/Raspberry_Pi_Logo.svg" alt="Raspberry Pi" width="24" height="30" />
+        <span>Pi Cluster</span>
+      </div>
+      <div class="side-label">Menu</div>
+      <div class="side-links" id="navTabs">
+        <button class="nav-item active" data-view="overview">Dashboard</button>
+        <button class="nav-item" data-view="containers">Containers</button>
+        <button class="nav-item" data-view="stacks">Stacks</button>
+        <button class="nav-item" data-view="storage">Storage</button>
+      </div>
+      <div class="side-label">Apps</div>
+      <div class="side-links" id="sideApps"></div>
+    </div>
+    <div class="muted" id="modeTag" style="padding:10px 12px">Live cluster</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>Cluster Dashboard</h1>
+        <div class="top-sub">2-node Raspberry Pi 3 ARM64 Swarm</div>
+      </div>
+      <div class="top-right">
+        <span class="msg" id="actionMsg"></span>
+        <span class="muted">Live</span>
+        <div class="switch" id="liveSwitch" data-tip="Toggle 1.5s live refresh"></div>
+      </div>
+    </header>
+
+    <!-- OVERVIEW -->
+    <div class="view active" id="view-overview">
+      <div class="layout">
+        <div class="col">
+          <div class="hero-row">
+            <section class="card card-peach" id="k-cpuBox" data-tip="Average CPU across both Pis">
+              <div class="icon-sq">CPU</div>
+              <div>
+                <div class="kpi-big" id="k-cpu">0%</div>
+                <div class="muted" id="k-cpuSub">Cluster load</div>
+              </div>
+            </section>
+
+            <div class="stack-2">
+              <div class="mini-card" id="k-memBox" data-tip="Physical RAM across both Pis">
+                <div><div class="muted">Cluster RAM</div><div class="mini-val" id="k-mem">—</div></div>
+                <div class="muted" id="k-memSub">—</div>
+              </div>
+              <div class="mini-card" id="k-netBox" data-tip="Live network RX + TX">
+                <div><div class="muted">Network Speed</div><div class="mini-val" id="k-net">—</div></div>
+                <div class="muted" id="k-netSub">—</div>
+              </div>
+            </div>
+
+            <section class="card">
+              <div class="card-head"><h3 class="card-title">CPU Activity</h3><span class="muted">Live</span></div>
+              <svg style="width:100%;height:135px;display:block" id="areaChart" viewBox="0 0 360 135"></svg>
+            </section>
+          </div>
+
+          <div class="mid-row">
+            <section class="card">
+              <div class="card-head"><h3 class="card-title">Published Services</h3><span class="muted">Click to open</span></div>
+              <div class="svc-grid" id="svcCards"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-head"><h3 class="card-title">Cluster Load History</h3><span class="muted">Recent samples</span></div>
+              <svg style="width:100%;height:150px;display:block" id="barChart" viewBox="0 0 340 140"></svg>
+            </section>
+          </div>
+
+          <section class="card">
+            <div class="card-head"><h3 class="card-title">Cluster Nodes</h3></div>
+            <table><thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Availability</th></tr></thead><tbody id="nodesBody"></tbody></table>
+          </section>
+        </div>
+
+        <div class="col">
+          <section class="card">
+            <div class="card-head"><h3 class="card-title">Node Resources</h3></div>
+            <div class="bar-row" id="resBars"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h3 class="card-title">Node Health</h3></div>
+            <div class="node-mini" id="nodeHealth"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTAINERS -->
+    <div class="view" id="view-containers">
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">Deploy Container</h3></div>
+        <div class="presets">
+          <button type="button" class="btn" onclick="fillPreset('gitea','gitea/gitea:latest','3000:3000',200,'GITEA__database__DB_TYPE=sqlite3')">Gitea</button>
+          <button type="button" class="btn" onclick="fillPreset('uptime-kuma','louislam/uptime-kuma:1','3001',128,'')">Uptime Kuma</button>
+          <button type="button" class="btn" onclick="fillPreset('adguard','adguard/adguardhome:latest','3000:3000',96,'')">AdGuard Home</button>
+          <button type="button" class="btn" onclick="fillPreset('vaultwarden','vaultwarden/server:latest','8082:80',64,'')">Vaultwarden</button>
+          <button type="button" class="btn" onclick="fillPreset('mosquitto','eclipse-mosquitto:2','1883',32,'')">Mosquitto</button>
+        </div>
+        <form id="deployForm">
+          <div class="form-grid">
+            <div class="field"><label for="dName">Name</label><input id="dName" placeholder="my-app" required /></div>
+            <div class="field"><label for="dImage">Image</label><input id="dImage" placeholder="nginx:alpine" required /></div>
+            <div class="field"><label for="dPort">Port</label><input id="dPort" placeholder="8085:80" /></div>
+            <div class="field"><label for="dRep">Replicas</label><input id="dRep" type="number" min="1" max="6" value="1" /></div>
+            <div class="field"><label for="dMem">Memory (MB)</label><input id="dMem" type="number" min="16" max="512" value="64" /></div>
+            <div class="field"><label for="dVol">Volume</label><input id="dVol" placeholder="/opt/data:/data" /></div>
+          </div>
+          <div class="field" style="margin-top:14px"><label for="dEnv">Env (KEY=VALUE)</label><textarea id="dEnv" rows="2" placeholder="TZ=UTC"></textarea></div>
+          <div style="margin-top:16px"><button type="submit" class="btn btn-primary">Deploy</button></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">Running Services</h3></div>
+        <table><thead><tr><th>Service</th><th>Replicas</th><th>Image</th><th>Open</th><th>Actions</th></tr></thead><tbody id="svcsBody"></tbody></table>
+      </section>
+
+      <div class="logs-panel" id="logsPanel">
+        <div class="logs-head"><span id="logsTitle">Logs</span><button class="btn" id="closeLogs">Close</button></div>
+        <pre class="logs-body" id="logsBody"></pre>
+      </div>
+    </div>
+
+    <!-- STACKS -->
+    <div class="view" id="view-stacks">
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">Deploy Stack</h3></div>
+        <form id="stackForm">
+          <div class="field" style="max-width:280px;margin-bottom:14px"><label for="sName">Stack name</label><input id="sName" placeholder="my-stack" required /></div>
+          <div class="field"><label for="sYaml">Compose YAML</label><textarea id="sYaml" rows="7" required></textarea></div>
+          <div style="margin-top:16px"><button type="submit" class="btn btn-primary">Deploy Stack</button></div>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3 class="card-title">Active Stacks</h3></div>
+        <table><thead><tr><th>Stack</th><th>Services</th><th>Actions</th></tr></thead><tbody id="stacksBody"></tbody></table>
+      </section>
+    </div>
+
+    <!-- STORAGE -->
+    <div class="view" id="view-storage">
+      <section class="card">
+        <form id="pullForm" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <input id="pImage" placeholder="nginx:alpine" required style="width:280px" />
+          <button type="submit" class="btn btn-primary">Pull image</button>
+          <button type="button" class="btn btn-danger" onclick="pruneSys()">Prune unused</button>
+        </form>
+      </section>
+      <div class="mid-row">
+        <section class="card"><div class="card-head"><h3 class="card-title">Images</h3></div><table><thead><tr><th>Repository:Tag</th><th>Size</th><th>Actions</th></tr></thead><tbody id="imgsBody"></tbody></table></section>
+        <section class="card"><div class="card-head"><h3 class="card-title">Volumes</h3></div><table><thead><tr><th>Volume</th><th>Driver</th></tr></thead><tbody id="volsBody"></tbody></table></section>
+      </div>
+    </div>
+  </main>
+
+  <div id="tooltip"></div>
+
+  <script>
+    const hCpu = [], hBar = [];
+    let live = true, demoMode = false;
+    const demoState = {
+      nodes: [["pi-manager", "Ready", "Active", "Leader"], ["pi-worker", "Ready", "Active", ""]],
+      services: [
+        ["gitea", "replicated", "1/1", "gitea/gitea:latest", "*:3000->3000/tcp"],
+        ["web", "replicated", "2/2", "nginx:alpine", "*:80->80/tcp"]
+      ],
+      stacks: [["core", "2"]],
+      images: [["gitea/gitea:latest", "img1", "112MB"], ["nginx:alpine", "img2", "24MB"]],
+      volumes: [["gitea_data", "local"]]
+    };
+
+    const liveSwitch = document.getElementById("liveSwitch");
+    const actionMsg = document.getElementById("actionMsg");
+    const tipEl = document.getElementById("tooltip");
+
+    document.addEventListener("mouseover", (e) => {
+      const t = e.target.closest("[data-tip]");
+      if (!t) { tipEl.style.display = "none"; return; }
+      tipEl.textContent = t.getAttribute("data-tip");
+      tipEl.style.display = "block";
+      const r = t.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+      let left = Math.min(window.innerWidth - tw - 12, Math.max(12, r.left + r.width / 2 - tw / 2));
+      let top = r.top - th - 10;
+      if (top < 10) top = r.bottom + 10;
+      tipEl.style.left = left + "px"; tipEl.style.top = top + "px";
+    });
+    document.addEventListener("mouseout", (e) => {
+      if (!e.relatedTarget || !e.relatedTarget.closest("[data-tip]")) tipEl.style.display = "none";
+    });
+
+    document.querySelectorAll("#navTabs .nav-item").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll("#navTabs .nav-item").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("view-" + btn.dataset.view).classList.add("active");
+      };
+    });
+    liveSwitch.onclick = () => { live = !live; liveSwitch.classList.toggle("off", !live); };
+    document.getElementById("closeLogs").onclick = () => { document.getElementById("logsPanel").style.display = "none"; };
+
+    function fillPreset(name, image, port, mem, env) {
+      document.getElementById("dName").value = name; document.getElementById("dImage").value = image;
+      document.getElementById("dPort").value = port; document.getElementById("dMem").value = mem;
+      document.getElementById("dEnv").value = env;
+    }
+    function flash(text, isErr = false) {
+      actionMsg.textContent = text; actionMsg.classList.toggle("err", isErr);
+      setTimeout(() => { if (actionMsg.textContent === text) actionMsg.textContent = ""; }, 4000);
+    }
+
+    function simStats(host, baseCpu, freq, baseMem, temp) {
+      const jitter = (n) => +(n + (Math.random() - 0.5) * 4).toFixed(1);
+      return {
+        host, cpu_pct: Math.max(2, jitter(baseCpu)), cpu_freq: freq, cpu_count: 4, temp_c: jitter(temp),
+        mem_pct: +((baseMem / 0.88) * 100).toFixed(1), mem_used: baseMem, mem_total: 0.88, mem_free: +(0.88 - baseMem).toFixed(2),
+        swap_used: 0.0, swap_total: 2.88, disk_pct: host === "pi-manager" ? 10.5 : 12.5,
+        disk_used: host === "pi-manager" ? 5.9 : 7.0, disk_avail: 48.0, disk_total: 55.9,
+        net_rx_kbps: Math.max(0.2, jitter(4.2)), net_tx_kbps: Math.max(0.2, jitter(2.8)),
+        uptime: "1h 12m", load_avg: "0.42 0.38 0.35"
+      };
+    }
+
+    async function postApi(url, body) {
+      if (demoMode) {
+        if (url === "/api/service/scale") {
+          const s = demoState.services.find(x => x[0] === body.name);
+          if (s) s[2] = `${body.replicas}/${body.replicas}`;
+        } else if (url === "/api/service/remove") {
+          demoState.services = demoState.services.filter(x => x[0] !== body.name);
+        } else if (url === "/api/service/deploy") {
+          demoState.services.push([body.name, "replicated", `${body.replicas}/${body.replicas}`, body.image, body.port ? `*:${body.port.split(":")[0]}->${body.port.split(":").pop()}/tcp` : ""]);
+        } else if (url === "/api/node/availability") {
+          const n = demoState.nodes.find(x => x[0] === body.node);
+          if (n) n[2] = body.availability === "drain" ? "Drain" : "Active";
+        }
+        poll(); return true;
+      }
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) { flash(j.error || "Failed", true); return false; }
+      poll(); return true;
+    }
+    async function scaleSvc(name, rep) { if (rep >= 0 && await postApi("/api/service/scale", { name, replicas: rep })) flash(`Scaled ${name} to ${rep}`); }
+    async function restartSvc(name) { if (await postApi("/api/service/restart", { name })) flash(`Restarted ${name}`); }
+    async function removeSvc(name) { if (confirm(`Remove "${name}"?`) && await postApi("/api/service/remove", { name })) flash(`Removed ${name}`); }
+    async function removeStack(name) { if (confirm(`Remove stack "${name}"?`) && await postApi("/api/stack/remove", { name })) flash(`Removed ${name}`); }
+    async function removeImg(id) { if (confirm("Remove image?") && await postApi("/api/image/remove", { id })) flash("Removed image"); }
+    async function pruneSys() { if (confirm("Prune unused data?") && await postApi("/api/system/prune", {})) flash("Pruned"); }
+    async function setAvail(node, availability) { if (await postApi("/api/node/availability", { node, availability })) flash(`${node}: ${availability}`); }
+    async function viewLogs(name) {
+      const panel = document.getElementById("logsPanel");
+      document.getElementById("logsTitle").textContent = name;
+      panel.style.display = "block";
+      if (demoMode) {
+        document.getElementById("logsBody").textContent = `[demo] ${new Date().toISOString()} ${name} listening and healthy`;
+        return;
+      }
+      document.getElementById("logsBody").textContent = "Loading...";
+      const r = await fetch(`/api/logs?service=${encodeURIComponent(name)}`);
+      const j = await r.json();
+      document.getElementById("logsBody").textContent = j.logs || j.error || "";
+    }
+
+    document.getElementById("deployForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (await postApi("/api/service/deploy", {
+        name: document.getElementById("dName").value.trim(), image: document.getElementById("dImage").value.trim(),
+        port: document.getElementById("dPort").value.trim(), replicas: Number(document.getElementById("dRep").value),
+        memory: Number(document.getElementById("dMem").value), volume: document.getElementById("dVol").value.trim(),
+        env: document.getElementById("dEnv").value
+      })) { flash("Deployed"); e.target.reset(); }
+    };
+    document.getElementById("stackForm").onsubmit = async (e) => {
+      e.preventDefault();
+      if (await postApi("/api/stack/deploy", { name: document.getElementById("sName").value.trim(), yaml: document.getElementById("sYaml").value })) { flash("Stack deployed"); e.target.reset(); }
+    };
+    document.getElementById("pullForm").onsubmit = async (e) => {
+      e.preventDefault(); flash("Pulling...");
+      if (await postApi("/api/image/pull", { image: document.getElementById("pImage").value.trim() })) { flash("Pulled"); e.target.reset(); }
+    };
+
+    function drawArea() {
+      const svg = document.getElementById("areaChart");
+      if (hCpu.length < 2) { svg.replaceChildren(); return; }
+      const max = Math.max(20, ...hCpu);
+      const grid = [0, 0.5, 1].map(f => {
+        const y = 115 - f * 95;
+        return `<line x1="28" y1="${y}" x2="352" y2="${y}" stroke="#ece7df" stroke-width="1"/><text x="0" y="${y + 4}" fill="#71717a" font-size="10">${Math.round(f * max)}%</text>`;
+      }).join("");
+      const pts = hCpu.map((v, i) => [32 + (i / (hCpu.length - 1)) * 316, 115 - (v / max) * 95]);
+      const poly = pts.map(p => p.join(",")).join(" ");
+      const dots = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="#f97316" stroke-width="2"/>`).join("");
+      svg.innerHTML = `${grid}<polygon fill="rgba(249,115,22,0.16)" points="32,115 ${poly} 348,115"/><polyline fill="none" stroke="#f97316" stroke-width="2.2" points="${poly}"/>${dots}`;
+    }
+    function drawBars() {
+      const svg = document.getElementById("barChart");
+      const vals = hBar.slice(-6);
+      if (!vals.length) { svg.replaceChildren(); return; }
+      const max = Math.max(20, ...vals);
+      svg.innerHTML = vals.map((v, i) => {
+        const h = Math.max(8, (v / max) * 95), x = 22 + i * 52, y = 118 - h;
+        const fill = i === vals.length - 1 ? "#c2410c" : "#f97316";
+        return `<text x="${x + 15}" y="${y - 6}" text-anchor="middle" fill="#71717a" font-size="11" font-weight="600">${v}%</text><rect x="${x}" y="${y}" width="30" height="${h}" rx="8" fill="${fill}"/>`;
+      }).join("");
+    }
+
+    function tdText(text, cls) { const td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text; return td; }
+    function makeBtn(label, cls, fn) {
+      const b = document.createElement("button"); b.type = "button"; b.className = cls ? `btn ${cls}` : "btn";
+      b.textContent = label; b.addEventListener("click", fn); return b;
+    }
+    function extractPorts(s) { return [...new Set([...(s || "").matchAll(/:(\d+)->/g)].map(x => x[1]))]; }
+    function makeLink(label, port, cls = "btn") {
+      const a = document.createElement("a"); a.className = cls; a.href = `${location.protocol}//${location.hostname || "localhost"}:${port}/`;
+      a.target = "_blank"; a.rel = "noopener"; a.textContent = label; return a;
+    }
+
+    function renderOverview(rm, rw) {
+      const avgCpu = ((rm.cpu_pct + rw.cpu_pct) / 2).toFixed(1);
+      const totUsed = rm.mem_used + rw.mem_used, totMem = rm.mem_total + rw.mem_total;
+      const totNet = (rm.net_rx_kbps + rm.net_tx_kbps + rw.net_rx_kbps + rw.net_tx_kbps).toFixed(1);
+      document.getElementById("k-cpu").textContent = avgCpu + "%";
+      document.getElementById("k-cpuSub").textContent = `Mgr ${rm.cpu_pct}% · Wrk ${rw.cpu_pct}%`;
+      document.getElementById("k-mem").textContent = `${totUsed.toFixed(2)} GB`;
+      document.getElementById("k-memSub").textContent = `of ${totMem.toFixed(2)} GB`;
+      document.getElementById("k-net").textContent = `${totNet} KB/s`;
+      document.getElementById("k-netSub").textContent = `↓${(rm.net_rx_kbps + rw.net_rx_kbps).toFixed(1)} ↑${(rm.net_tx_kbps + rw.net_tx_kbps).toFixed(1)}`;
+      hCpu.push(Number(avgCpu)); if (hCpu.length > 10) hCpu.shift();
+      hBar.push(Math.round(Number(avgCpu))); if (hBar.length > 6) hBar.shift();
+      drawArea(); drawBars();
+
+      const bars = [
+        ["pi-manager CPU", rm.cpu_pct, false], ["pi-worker CPU", rw.cpu_pct, true],
+        ["pi-manager RAM", rm.mem_pct, false], ["pi-worker RAM", rw.mem_pct, true],
+        ["pi-manager Disk", rm.disk_pct, false], ["pi-worker Disk", rw.disk_pct, true]
+      ];
+      document.getElementById("resBars").innerHTML = bars.map(([lbl, pct, isAmb]) => `
+        <div>
+          <div class="bar-head"><span>${lbl}</span><span>${pct}%</span></div>
+          <div class="bar-track"><div class="bar-fill ${isAmb ? "amber" : ""}" style="width:${Math.min(100, pct)}%"></div></div>
+        </div>`).join("");
+
+      document.getElementById("nodeHealth").innerHTML = `
+        <div class="node-item highlight" data-tip="Load ${rm.load_avg} · Swap ${rm.swap_used}/${rm.swap_total} GB">
+          <div><strong>pi-manager</strong><div class="muted">${rm.cpu_freq} · Uptime ${rm.uptime}</div></div>
+          <strong>${rm.temp_c}°C</strong>
+        </div>
+        <div class="node-item" data-tip="Load ${rw.load_avg} · Swap ${rw.swap_used}/${rw.swap_total} GB">
+          <div><strong>pi-worker</strong><div class="muted">${rw.cpu_freq} · Uptime ${rw.uptime}</div></div>
+          <strong>${rw.temp_c}°C</strong>
+        </div>`;
+    }
+
+    function renderNodes(nodes) {
+      const rows = (nodes || []).map(([name, status, avail, role]) => {
+        const tr = document.createElement("tr");
+        tr.append(tdText(name), tdText(status, "status-ok"), tdText(role || "Worker"));
+        const tdA = document.createElement("td"), sel = document.createElement("select");
+        ["Active", "Drain"].forEach(opt => {
+          const o = document.createElement("option"); o.value = opt.toLowerCase(); o.textContent = opt;
+          if (avail === opt) o.selected = true; sel.appendChild(o);
+        });
+        sel.addEventListener("change", () => setAvail(name, sel.value));
+        tdA.appendChild(sel); tr.appendChild(tdA); return tr;
+      });
+      document.getElementById("nodesBody").replaceChildren(...rows);
+    }
+
+    function renderServices(svcs) {
+      const sideApps = [], svcCards = [];
+      const rows = (svcs || []).map(([name, mode, rep, img, ports]) => {
+        const cur = parseInt((rep || "0").split("/")[0], 10) || 0;
+        const pub = extractPorts(ports);
+        pub.forEach(p => {
+          sideApps.push(makeLink(`${name} :${p} ↗`, p, "nav-item"));
+          const card = document.createElement("a");
+          card.className = "svc-tile"; card.href = `${location.protocol}//${location.hostname || "localhost"}:${p}/`;
+          card.target = "_blank"; card.rel = "noopener";
+          card.innerHTML = `<div class="svc-tile-top"><span></span><span>:${p} ↗</span></div><div class="muted"></div>`;
+          card.querySelector(".svc-tile-top span").textContent = name;
+          card.querySelector(".muted").textContent = `${rep} · ${img}`;
+          svcCards.push(card);
+        });
+        const tr = document.createElement("tr"), tdPort = document.createElement("td");
+        if (pub.length) pub.forEach(p => tdPort.appendChild(makeLink(`:${p} ↗`, p))); else tdPort.textContent = "—";
+        tr.append(tdText(name), tdText(rep), tdText(img), tdPort);
+        const tdAct = document.createElement("td"); tdAct.className = "actions";
+        if (mode !== "global") tdAct.append(makeBtn("-", "", () => scaleSvc(name, Math.max(0, cur - 1))), makeBtn("+", "", () => scaleSvc(name, cur + 1)));
+        tdAct.append(makeBtn("Restart", "", () => restartSvc(name)), makeBtn("Logs", "", () => viewLogs(name)), makeBtn("Remove", "btn-danger", () => removeSvc(name)));
+        tr.appendChild(tdAct); return tr;
+      });
+      document.getElementById("svcsBody").replaceChildren(...rows);
+      document.getElementById("sideApps").replaceChildren(...sideApps);
+      document.getElementById("svcCards").replaceChildren(...svcCards);
+    }
+
+    function renderResources(rm) {
+      document.getElementById("stacksBody").replaceChildren(...(rm.stacks || []).map(([n, c]) => {
+        const tr = document.createElement("tr"); tr.append(tdText(n), tdText(c));
+        const td = document.createElement("td"); td.appendChild(makeBtn("Remove", "btn-danger", () => removeStack(n))); tr.appendChild(td); return tr;
+      }));
+      document.getElementById("imgsBody").replaceChildren(...(rm.images || []).map(([repo, id, sz]) => {
+        const tr = document.createElement("tr"); tr.append(tdText(repo), tdText(sz));
+        const td = document.createElement("td"); td.appendChild(makeBtn("Remove", "btn-danger", () => removeImg(id))); tr.appendChild(td); return tr;
+      }));
+      document.getElementById("volsBody").replaceChildren(...(rm.volumes || []).map(([n, drv]) => {
+        const tr = document.createElement("tr"); tr.append(tdText(n), tdText(drv)); return tr;
+      }));
+    }
+
+    async function poll() {
+      try {
+        if (!demoMode) {
+          const r1 = await fetch("/api/stats?node=pi-manager");
+          if (r1.ok) {
+            const rm = await r1.json();
+            const rw = await fetch("/api/stats?node=pi-worker").then(r => r.json());
+            renderOverview(rm, rw); renderNodes(rm.swarm_nodes); renderServices(rm.swarm_services); renderResources(rm);
+            return;
+          }
+        }
+      } catch (e) {}
+      demoMode = true;
+      document.getElementById("modeTag").textContent = "Demo mode (simulated)";
+      const rm = simStats("pi-manager", 24, "1200 MHz", 0.34, 41.2);
+      rm.swarm_nodes = demoState.nodes; rm.swarm_services = demoState.services;
+      rm.stacks = demoState.stacks; rm.images = demoState.images; rm.volumes = demoState.volumes;
+      const rw = simStats("pi-worker", 16, "1300 MHz", 0.31, 37.8);
+      renderOverview(rm, rw); renderNodes(rm.swarm_nodes); renderServices(rm.swarm_services); renderResources(rm);
+    }
+    poll();
+    setInterval(() => { if (live) poll(); }, 1500);
+  </script>
+</body>
+</html>
