@@ -192,18 +192,18 @@ def read_docker_inventory(force=False):
 
 
 def demo_node(node):
-    base = 5.4 if node == "pi-manager" else 3.8
-    cpu = round(max(1.2, base + random.uniform(-1.8, 3.2)), 1)
-    mem_used = 0.30 if node == "pi-manager" else 0.31
+    base = 1.2 if node == "pi-manager" else 0.8
+    cpu = round(max(0.2, base + random.uniform(-0.6, 1.8)), 1)
+    mem_used = 0.28 if node == "pi-manager" else 0.33
     return {
         "host": node, "cpu_pct": cpu, "cpu_freq": "1200 MHz" if node == "pi-manager" else "1300 MHz",
-        "cpu_count": 4, "temp_c": round(38.2 + random.uniform(-0.8, 1.2), 1),
-        "mem_pct": round(100 * mem_used / 0.94, 1), "mem_used": mem_used, "mem_total": 0.94, "mem_free": round(0.94 - mem_used, 2),
-        "swap_used": 0.0, "swap_total": 2.88, "disk_pct": 10.2 if node == "pi-manager" else 12.1,
-        "disk_used": 5.7 if node == "pi-manager" else 6.8, "disk_avail": 48.2, "disk_total": 55.9,
-        "net_rx_kbps": round(random.uniform(0.6, 4.5), 1), "net_tx_kbps": round(random.uniform(0.4, 3.2), 1),
-        "net_rx_mb": 42.6 if node == "pi-manager" else 18.4, "net_tx_mb": 29.1 if node == "pi-manager" else 12.8,
-        "uptime": "1h 12m", "load_avg": "0.18 0.21 0.19" if node == "pi-manager" else "0.14 0.16 0.15",
+        "cpu_count": 4, "temp_c": round((38.1 if node == "pi-manager" else 37.6) + random.uniform(-0.6, 1.0), 1),
+        "mem_pct": round(100 * mem_used / 0.93, 1), "mem_used": mem_used, "mem_total": 0.93, "mem_free": round(0.93 - mem_used, 3),
+        "swap_used": 0.0, "swap_total": 2.93, "disk_pct": 9.8 if node == "pi-manager" else 13.4,
+        "disk_used": 5.5 if node == "pi-manager" else 7.5, "disk_avail": 48.1 if node == "pi-manager" else 46.1, "disk_total": 55.9,
+        "net_rx_kbps": round(random.uniform(0.2, 2.7), 1), "net_tx_kbps": round(random.uniform(0.1, 1.2), 1),
+        "net_rx_mb": 8.0 if node == "pi-manager" else 68.2, "net_tx_mb": 24.1 if node == "pi-manager" else 4.9,
+        "uptime": "1h 16m" if node == "pi-manager" else "0h 55m", "load_avg": "0.18 0.24 0.22" if node == "pi-manager" else "0.12 0.16 0.18",
     }
 
 
