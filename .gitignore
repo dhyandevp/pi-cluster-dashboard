@@ -1,5 +1,6 @@
 .auth
 .secret
 .token
+.impeccable/
 __pycache__/
 *.pyc
