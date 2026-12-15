@@ -1,578 +1,873 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Pi Cluster Dashboard</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #faf8f5; --surface: #ffffff; --sub: #fdf4eb;
-      --ink: #18181b; --muted: #52525b; --border: #ece7df;
-      --amber: #ea580c; --burnt: #c2410c; --peach-soft: #ffedd5;
-      --ok: #15803d; --ok-soft: #f0fdf4; --danger: #b91c1c;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-      background: var(--bg); color: var(--ink); min-height: 100vh;
-      font-variant-numeric: tabular-nums; display: flex; line-height: 1.4;
-    }
-    .sidebar {
-      width: 232px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
-      padding: 24px 14px; display: flex; flex-direction: column; justify-content: space-between;
-      position: sticky; top: 0; height: 100vh;
-    }
-    @media (max-width: 980px) {
-      body { flex-direction: column; }
-      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 12px 16px; border-right: none; border-bottom: 1px solid var(--border); }
-      .side-links { display: flex; gap: 6px; flex-wrap: wrap; }
-      .side-label { display: none; }
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 700; padding: 0 10px 20px; letter-spacing: -0.02em; }
-    .side-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); padding: 12px 12px 6px; }
-    .nav-item {
-      width: 100%; text-align: left; font-family: inherit; font-size: 0.875rem; font-weight: 600;
-      padding: 9px 12px; border-radius: 10px; border: none; background: transparent; color: var(--muted);
-      cursor: pointer; display: flex; align-items: center; gap: 8px; text-decoration: none;
-      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .nav-item:hover { background: var(--sub); color: var(--ink); }
-    .nav-item.active { background: var(--burnt); color: #fff; }
-    .main { flex: 1; min-width: 0; padding: 26px 32px 44px; display: flex; flex-direction: column; gap: 22px; }
-    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    .topbar h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
-    .top-sub { font-size: 0.875rem; color: var(--muted); margin-top: 2px; }
-    .top-right { display: flex; align-items: center; gap: 12px; }
-    .switch {
-      width: 40px; height: 22px; border-radius: 999px; background: var(--burnt); position: relative; cursor: pointer;
-      transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .switch.off { background: #d4d4d8; }
-    .switch::after { content: ""; position: absolute; top: 3px; left: 21px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1); }
-    .switch.off::after { left: 3px; }
-    .view { display: none; flex-direction: column; gap: 22px; }
-    .view.active { display: flex; }
-    .dual { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-    @media (max-width: 1120px) { .dual { grid-template-columns: 1fr; } }
-    .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px;
-      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.04);
-    }
-    .node-head {
-      display: flex; align-items: center; justify-content: space-between;
-      padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
-    }
-    .node-name { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
-    .node-meta { font-size: 0.84rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
-    .status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; color: var(--burnt); background: var(--peach-soft); padding: 4px 10px; border-radius: 999px; }
-    .bars-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
-    @media (max-width: 600px) { .bars-3 { grid-template-columns: 1fr; } }
-    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
-    .stat-top { display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--muted); font-weight: 600; }
-    .stat-big { font-size: 1.35rem; font-weight: 700; margin: 6px 0 8px; }
-    .track { height: 7px; background: #ede6dc; border-radius: 999px; overflow: hidden; }
-    .fill { height: 100%; background: var(--burnt); border-radius: 999px; transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1); }
-    .fill.amber { background: var(--amber); }
-    .kv-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 18px;
-      padding: 16px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 16px;
-    }
-    @media (max-width: 600px) { .kv-grid { grid-template-columns: repeat(2, 1fr); } }
-    .kv-k { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
-    .kv-v { font-size: 0.95rem; font-weight: 700; margin-top: 2px; }
-    .chart-lbl { font-size: 0.8125rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-    .chart-svg { width: 100%; height: 84px; display: block; }
-    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
-    .card-title { font-size: 1rem; font-weight: 700; }
-    .muted { font-size: 0.84rem; color: var(--muted); font-weight: 500; }
-    .svc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-    .svc-tile {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
-      display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit;
-      transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .svc-tile:hover { border-color: var(--amber); }
-    .svc-tile-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.95rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { color: var(--muted); font-weight: 600; }
-    tbody tr:last-child td { border-bottom: none; }
-    .status-ok { color: var(--ok); font-weight: 600; }
-    select, input, textarea {
-      font-family: inherit; font-size: 0.875rem; padding: 7px 10px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-    }
-    textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, monospace; }
-    .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .btn {
-      font-family: inherit; font-size: 0.8125rem; font-weight: 600; padding: 6px 11px;
-      border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
-      transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .btn:hover { background: var(--sub); }
-    .btn-primary { background: var(--burnt); color: #fff; border-color: var(--burnt); padding: 8px 16px; font-size: 0.875rem; }
-    .btn-primary:hover { background: #9a3412; }
-    .btn-danger { color: var(--danger); }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
-    .presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-    .msg { font-size: 0.875rem; color: var(--burnt); font-weight: 600; }
-    .msg.err { color: var(--danger); }
-    .logs-panel { background: var(--ink); color: #fafafa; border-radius: 12px; padding: 16px; display: none; }
-    .logs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.875rem; font-weight: 600; }
-    .logs-body { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8125rem; white-space: pre-wrap; max-height: 260px; overflow-y: auto; line-height: 1.5; }
-    @media (prefers-reduced-motion: reduce) { .switch, .switch::after, .fill, .btn, .nav-item, .svc-tile { transition: none; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Cluster dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5a1634;text-decoration:none}a:hover{color:#9b164c}
+select,input,button,textarea{font:inherit}
+select,input[type="checkbox"],button{cursor:pointer}
+a:focus-visible,select:focus-visible,input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid #6e1f47;outline-offset:2px}
+.nav-pill{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:22px;background:#fff;color:#5a1634;border:0;text-decoration:none}
+.nav-pill:hover{color:#9b164c}
+.nav-pill.active{background:#ffd3e4}
+.svc-tile{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-radius:18px;background:#fff;color:#5a1634}
+.svc-tile:hover{color:#9b164c}
+.view{display:none;flex-direction:column;gap:16px}
+.view.active{display:flex}
+.pink-card{background:#fff7fa;border-radius:28px;padding:22px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12px;color:#80475f;font-weight:500}
+.field input,.field textarea{box-sizing:border-box;width:100%;border:2px solid #e2558f;border-radius:18px;background:#fff;color:#5a1634;padding:10px 14px;font-size:13px}
+.field textarea{resize:vertical}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 16px;border-radius:19px;border:1px solid #e2558f;background:#fff;color:#5a1634;font-size:12px;font-weight:500}
+.btn:hover{background:#ffd3e4;color:#5a1634}
+.btn-primary{border:0;background:#b31f62;color:#fff;font-weight:600;min-height:44px;padding:0 22px;border-radius:22px}
+.btn-primary:hover{background:#8e1440;color:#fff}
+.btn-danger{border:0;background:#8e1440;color:#fff;font-weight:500}
+.btn-danger:hover{background:#6e1f47;color:#fff}
+.table-wrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;font-size:12px;font-weight:500;color:#80475f;border-bottom:2px solid #ffd3e4}
+td{padding:12px;border-bottom:1px solid #ffe8f1;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.flash-pill{padding:6px 14px;border-radius:18px;background:#fff;color:#5a1634;font-size:12px;font-weight:500}
+.flash-pill.err{background:#8e1440;color:#fff}
+</style>
 </head>
 <body>
-  <aside class="sidebar">
-    <div>
-      <div class="brand">
-        <img src="https://upload.wikimedia.org/wikipedia/en/c/cb/Raspberry_Pi_Logo.svg" alt="Raspberry Pi" width="24" height="30" />
-        <span>Pi Cluster</span>
-      </div>
-      <div class="side-label">Menu</div>
-      <div class="side-links" id="navTabs">
-        <button class="nav-item active" data-view="overview">Dashboard</button>
-        <button class="nav-item" data-view="containers">Containers</button>
-        <button class="nav-item" data-view="stacks">Stacks</button>
-        <button class="nav-item" data-view="storage">Storage</button>
-      </div>
-      <div class="side-label">Apps</div>
-      <div class="side-links" id="sideApps"></div>
-    </div>
-    <div class="muted" id="modeTag" style="padding:10px 12px">Live cluster</div>
-  </aside>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 24px; background: #f9c4da; color: #5a1634; font-family: 'Poppins', sans-serif; font-variant-numeric: tabular-nums">
+<main style="max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
 
-  <main class="main">
-    <header class="topbar">
-      <div>
-        <h1>Cluster Telemetry</h1>
-        <div class="top-sub">Dedicated metrics for pi-manager and pi-worker</div>
-      </div>
-      <div class="top-right">
-        <span class="msg" id="actionMsg"></span>
-        <span class="muted">Live</span>
-        <div class="switch" id="liveSwitch"></div>
-      </div>
-    </header>
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAiCAYAAABMfblJAAAHAUlEQVR4XsVXa2wU1xX+ZnZn9v3yc22v1wa/0kKEjU0wYOKFkIgK6hYQVorqqkQCY9M2KJWiKg6midoqhNKHpaiqSqRQVSFN61ZNsKGuraoktRGGru3FAQLGxkCwAT/W3od3d2ZPNbN48LK7P5t+0mi0d849373nfOfcuwwR4csE+2WSSfj/E46OjlJrayvV1taS3sxRpt1GqysrqKmpiYaGhhLiPzAwQAcOHKDVqysoKyeNDBZOnnvkyBEaGxtLsGeW5rCtrY1++qtXsWqzFdYcHnqTCqZ0Dn6vgHvXg3B3zaI4rwKfnutlpPCsW1dNNycGUPGCDbmlOhhsavhnBATmBHjvRzDY7UXLoWM4ePCgbC9BvTSHHo8HRRVGlL9ggygQVOqYnc6kQoZDg6c2mDHQNYKWlhYKBAJQF4xgT3MBOM3jzOiMKggRDs4VBgTmRNnnUsQR5ufn44o3RiKRzU6E4X0Qgb1IC41eBY5nsWZ7Gn7f8huEw2F856gDDBuzDwVETIwswJzJwWbnYz44Bg6HI44wTjQbN27Eld45COGobGS188hfoYfnn15c65tTJmrMEVjsjEJ2vX8egz2zcHxFr5BJqfrskznU1tam3uGmTZsYe1oBPbwThn25NiZjlkHVtjQ8GA/h3x8+QOEqA25d9oNVMbg3EsQtTwDLyw0oWWOKczx1J4wsi1PahJK/pGVx/O02nHv/AXwzQpyDTKcG9iId3m8dhxAmhINR/OG1W7BkcsgqjC1uEcF5EZ988BC/ePuduPGkhFu3bmX2v/ga2t+YknO4CP+sgIsd0wkO/nN2Br7piDIuLfSPh+9jf/1hbNmyJW53MqRYJ3u6u7uJZVmy5XCUU6wlhoVUU5TFaKhOk0fb+FyyMpw8Jn2TbNLyeGIYhk6fPk2p/MbV4SLOnz9PL27/BuoCVjzDpcPKctg3dwFbeDsatIVQMTGthUjE74Ij4MDiJd1y3BL9+Ch0F5esAjo6O1FZWZmww6SEmekZ9EZkGcrUZsxFI3jV58aY6Een1QWWifchUBS7vJ/idcMKrOHS5YX8NnAdF3PVuHnzZgJhQi/t6uqi0nlGJrsjBvC9+Yu4IfoggHDYN4S+8EPMRmO5nRCD+LHfAz8JeN03hJ7QhDzeoFuGsdFR9Pb2JrS2uMKXcO3aNThZPS5FpvET/2U5cT/QlaJAZcC9aBA/8w8jCFG2dbB67NMVYbfGKUegLfg57lMI39IWII3hMTw8jPXr18cJLSGkLpeL3Od6MUcR2Fktfm2qRDqreZzfyEN5N2oweNe8FnkqvfLtfnQBh+YvwcCoMSEuYN3mWvT09KSuw7q6OjL33cAGLkN20qgrjiOTUM1loEhlxNNqaxyZhCxWi2ZdKUZFPxr1xbj7r37s2rUrLqxKDtvb22nqbB9eNpThOd4OLVhs5LMS6k6CkZH2lxw1fCYyGA22a/LwlrEcZ//yN5w5c0YhVQg7OjrwPG9XvPCMKqlHqb5uiwF8Ls4jTLFcPgnto7kmlkMVlyb7XoRCODk5iWw21qKkXEg5vCHMJzjrDH+BaQrDRwJOBEcSvg9GZjAZDUJ8dFeS8j8+Pp5IWFxcLCtNwmeCV35LipyMLijGH4fu4k8Lt7GNz8U3NQ70R6bxln8Y3mgYARLwj9AE3vRfRgSEG2JssdfFeRQVFT1e2GIL8ng8VMKZ6T1zNVketSypbUlPicpETlZPNVwmdVprqdu2WX7+bnXR1/gcxW7RvpA10Nf5PDpurCC1Wk1Xr15VWp0S0pUrVzLP7/s2vjt3HrV8Fo4bK/Asl6ms0ksR/Mjw1bjcSi3uZX0ZclmdbLeMNeAdUxVOWNZimcqAH/rcaGpqQllZmaKxuE6ze/dueeJL2uVYxdnQanwa+3XF8liJyqSIYSnUDItytU1W5s9NFXKHklDO2eR3fX19vP3SXy6Xi8nOziY8ThvqtU5cEby4Ew0kCGQRksAOGcpgYWNXCwlhiiInJwc1NTWpC1/Cjh07cEGIP/d2avPlYr4QmUogHRN9sjCkhrAUbmEGO3fuTLBPaN7Nzc34IHJbVt4iylSx68ObPg/+unAbU9GQfIp0hybwyrwbWUtan4QvxAA+ik5I18PEqCQ7KE+ePEkFKgO9a14rq1FS26ICk70lVbdbamTbXxpXUzanp1OnTiU9hFOe+H19feR0OhUCDizt0DjohPkZpSw+tj5L39eVEg9WsSsoKKD+/v6UJ37K/xbV1dXM0NAQ9uzZA47jkMfq0KwrQaHKqIRJx6ixns+Q1SvZNDQ0YHBwEFVVValabeodPhnqo0ePkovLog8tG+Qd/tlSQ6/on6JMRkPHjh1LuaMn/aQMabLcut1u2rt3rxzqwsJCamxsJKlDpbowJRtPeqf5X+K/OyLQofQqvp0AAAAASUVORK5CYII=" alt="Raspberry Pi logo" style="width: 28px; height: 34px"><h1 style="margin: 0; font-size: 26px; font-weight: 600">Pi Cluster</h1><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></div>
+<nav id="mainNav" aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+<a href="#dashboard" data-view="dashboard" aria-current="page" class="nav-pill active">Dashboard</a>
+<a href="#containers" data-view="containers" class="nav-pill">Containers</a>
+<a href="#stacks" data-view="stacks" class="nav-pill">Stacks</a>
+<a href="#storage" data-view="storage" class="nav-pill">Storage</a>
+<span id="navApps" style="display:contents"></span>
+<span id="modeBadge" class="flash-pill" style="display:none;align-self:center;background:#ffe8f1">Demo mode</span>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px">
+<span id="actionMsg" role="status" aria-live="polite" class="flash-pill" style="display:none"></span>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px"><input id="liveToggle" type="checkbox" checked style="width: 18px; height: 18px; accent-color: #c4286e">Live updates</label>
+</div>
+</header>
 
-    <!-- OVERVIEW: TWO SEPARATE PI SECTIONS -->
-    <div class="view active" id="view-overview">
-      <div class="dual">
-        <section class="card">
-          <div class="node-head">
-            <div><h2 class="node-name">pi-manager</h2><div class="node-meta">192.168.1.15 · Swarm Leader</div></div>
-            <span class="status-dot">Online</span>
-          </div>
-          <div class="bars-3">
-            <div class="stat-box">
-              <div class="stat-top"><span>CPU</span><span id="m-cores">4 cores</span></div>
-              <div class="stat-big" id="m-cpu">0%</div>
-              <div class="track"><div class="fill amber" id="m-cpuBar" style="width:0%"></div></div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-top"><span>Memory</span><span id="m-memFrac">0 GB</span></div>
-              <div class="stat-big" id="m-mem">0%</div>
-              <div class="track"><div class="fill" id="m-memBar" style="width:0%"></div></div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-top"><span>Disk</span><span id="m-diskFrac">0 GB</span></div>
-              <div class="stat-big" id="m-disk">0%</div>
-              <div class="track"><div class="fill" id="m-diskBar" style="width:0%"></div></div>
-            </div>
-          </div>
-          <div class="kv-grid">
-            <div><div class="kv-k">Temperature</div><div class="kv-v" id="m-temp">—</div></div>
-            <div><div class="kv-k">CPU clock</div><div class="kv-v" id="m-freq">—</div></div>
-            <div><div class="kv-k">Uptime</div><div class="kv-v" id="m-up">—</div></div>
-            <div><div class="kv-k">Net speed (RX / TX)</div><div class="kv-v" id="m-net">—</div></div>
-            <div><div class="kv-k">Net total (RX / TX)</div><div class="kv-v" id="m-netTot">—</div></div>
-            <div><div class="kv-k">Load avg (1m 5m 15m)</div><div class="kv-v" id="m-load">—</div></div>
-            <div><div class="kv-k">Memory free</div><div class="kv-v" id="m-memFree">—</div></div>
-            <div><div class="kv-k">Swap used / total</div><div class="kv-v" id="m-swap">—</div></div>
-            <div><div class="kv-k">Disk available</div><div class="kv-v" id="m-diskAvail">—</div></div>
-          </div>
-          <div class="chart-lbl">pi-manager CPU history</div>
-          <svg class="chart-svg" id="m-chart" viewBox="0 0 420 84"></svg>
-        </section>
+<div id="view-dashboard" class="view active">
 
-        <section class="card">
-          <div class="node-head">
-            <div><h2 class="node-name">pi-worker</h2><div class="node-meta">192.168.1.14 · Swarm Worker</div></div>
-            <span class="status-dot">Online</span>
-          </div>
-          <div class="bars-3">
-            <div class="stat-box">
-              <div class="stat-top"><span>CPU</span><span id="w-cores">4 cores</span></div>
-              <div class="stat-big" id="w-cpu">0%</div>
-              <div class="track"><div class="fill amber" id="w-cpuBar" style="width:0%"></div></div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-top"><span>Memory</span><span id="w-memFrac">0 GB</span></div>
-              <div class="stat-big" id="w-mem">0%</div>
-              <div class="track"><div class="fill" id="w-memBar" style="width:0%"></div></div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-top"><span>Disk</span><span id="w-diskFrac">0 GB</span></div>
-              <div class="stat-big" id="w-disk">0%</div>
-              <div class="track"><div class="fill" id="w-diskBar" style="width:0%"></div></div>
-            </div>
-          </div>
-          <div class="kv-grid">
-            <div><div class="kv-k">Temperature</div><div class="kv-v" id="w-temp">—</div></div>
-            <div><div class="kv-k">CPU clock</div><div class="kv-v" id="w-freq">—</div></div>
-            <div><div class="kv-k">Uptime</div><div class="kv-v" id="w-up">—</div></div>
-            <div><div class="kv-k">Net speed (RX / TX)</div><div class="kv-v" id="w-net">—</div></div>
-            <div><div class="kv-k">Net total (RX / TX)</div><div class="kv-v" id="w-netTot">—</div></div>
-            <div><div class="kv-k">Load avg (1m 5m 15m)</div><div class="kv-v" id="w-load">—</div></div>
-            <div><div class="kv-k">Memory free</div><div class="kv-v" id="w-memFree">—</div></div>
-            <div><div class="kv-k">Swap used / total</div><div class="kv-v" id="w-swap">—</div></div>
-            <div><div class="kv-k">Disk available</div><div class="kv-v" id="w-diskAvail">—</div></div>
-          </div>
-          <div class="chart-lbl">pi-worker CPU history</div>
-          <svg class="chart-svg" id="w-chart" viewBox="0 0 420 84"></svg>
-        </section>
-      </div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section aria-label="Cluster totals" style="flex: 1 1 100%; background: #fff7fa; border-radius: 28px; padding: 20px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px">
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">Nodes online</div><div id="k-nodes" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-nodes-sub" style="font-size: 12px; color: #80475f">Loading...</div></div>
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">CPU cores</div><div id="k-cores" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-cores-sub" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">Memory used</div><div id="k-mem" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-mem-sub" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">Disk used</div><div id="k-disk" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-disk-sub" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">Network now</div><div id="k-net" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-net-sub" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">Data received</div><div id="k-data" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-data-sub" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="flex: 1 1 150px"><div style="font-size: 12px; color: #80475f">Services</div><div id="k-svcs" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="k-svcs-sub" style="font-size: 12px; color: #80475f">...</div></div>
+</section>
+</div>
 
-      <div class="dual">
-        <section class="card">
-          <div class="card-head"><h3 class="card-title">Published Services</h3><span class="muted">Click to open</span></div>
-          <div class="svc-grid" id="svcCards"></div>
-        </section>
-        <section class="card">
-          <div class="card-head"><h3 class="card-title">Cluster Nodes</h3></div>
-          <table><thead><tr><th>Node</th><th>Status</th><th>Role</th><th>Availability</th></tr></thead><tbody id="nodesBody"></tbody></table>
-        </section>
-      </div>
-    </div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 560px; min-width: 0; box-sizing: border-box; background: #ffd3e4; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">pi-manager<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px"><svg viewBox="0 0 144 96" aria-hidden="true" style="width: 140px; flex: none"><rect x="6" y="6" width="128" height="84" rx="12" fill="#fff" stroke="#c4286e" stroke-width="2.5"></rect><g fill="#c4286e"><rect x="22" y="10" width="4" height="8" rx="1"></rect><rect x="30" y="10" width="4" height="8" rx="1"></rect><rect x="38" y="10" width="4" height="8" rx="1"></rect><rect x="46" y="10" width="4" height="8" rx="1"></rect><rect x="54" y="10" width="4" height="8" rx="1"></rect><rect x="62" y="10" width="4" height="8" rx="1"></rect><rect x="70" y="10" width="4" height="8" rx="1"></rect><rect x="78" y="10" width="4" height="8" rx="1"></rect><rect x="86" y="10" width="4" height="8" rx="1"></rect><rect x="94" y="10" width="4" height="8" rx="1"></rect></g><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" transform="translate(30 30) scale(1.75)" fill="#c4286e"></path><rect x="80" y="42" width="20" height="22" rx="4" fill="none" stroke="#c4286e" stroke-width="2.5"></rect><g fill="none" stroke="#c4286e" stroke-width="2.5"><rect x="112" y="28" width="28" height="20" rx="3"></rect><rect x="112" y="56" width="28" height="20" rx="3"></rect></g></svg><div style="flex: 1 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px"><div><div style="font-size: 12px; color: #80475f">IP address</div><div style="font-size: 18px; font-weight: 600; line-height: 1.25">192.168.1.15</div></div><div><div style="font-size: 12px; color: #80475f">Uptime</div><div id="m-up" style="font-size: 18px; font-weight: 600; line-height: 1.25">...</div></div><div><div style="font-size: 12px; color: #80475f">CPU clock</div><div id="m-freq" style="font-size: 18px; font-weight: 600; line-height: 1.25">...</div></div><div><div style="font-size: 12px; color: #80475f">Temperature</div><div id="m-temp" style="font-size: 18px; font-weight: 600; line-height: 1.25">...</div></div></div></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px"><span style="display: flex; align-items: center; gap: 6px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg><span id="m-status-text">Swarm leader, online and ready</span></span><label style="display: flex; align-items: center; gap: 8px">Availability<select id="m-avail" style="min-height: 44px; border: 1px solid #c4286e; border-radius: 22px; background: #fff; color: #5a1634; padding: 0 14px"><option value="active">Active</option><option value="pause">Pause</option><option value="drain">Drain</option></select></label></div>
+</section>
+<section style="flex: 1 1 560px; min-width: 0; box-sizing: border-box; background: #ebcddb; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">pi-worker<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#6e1f47"></path></svg></h2></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 22px"><svg viewBox="0 0 144 96" aria-hidden="true" style="width: 140px; flex: none"><rect x="6" y="6" width="128" height="84" rx="12" fill="#fff" stroke="#6e1f47" stroke-width="2.5"></rect><g fill="#6e1f47"><rect x="22" y="10" width="4" height="8" rx="1"></rect><rect x="30" y="10" width="4" height="8" rx="1"></rect><rect x="38" y="10" width="4" height="8" rx="1"></rect><rect x="46" y="10" width="4" height="8" rx="1"></rect><rect x="54" y="10" width="4" height="8" rx="1"></rect><rect x="62" y="10" width="4" height="8" rx="1"></rect><rect x="70" y="10" width="4" height="8" rx="1"></rect><rect x="78" y="10" width="4" height="8" rx="1"></rect><rect x="86" y="10" width="4" height="8" rx="1"></rect><rect x="94" y="10" width="4" height="8" rx="1"></rect></g><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" transform="translate(30 30) scale(1.75)" fill="#6e1f47"></path><rect x="80" y="42" width="20" height="22" rx="4" fill="none" stroke="#6e1f47" stroke-width="2.5"></rect><g fill="none" stroke="#6e1f47" stroke-width="2.5"><rect x="112" y="28" width="28" height="20" rx="3"></rect><rect x="112" y="56" width="28" height="20" rx="3"></rect></g></svg><div style="flex: 1 1 320px; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px"><div><div style="font-size: 12px; color: #80475f">IP address</div><div style="font-size: 18px; font-weight: 600; line-height: 1.25">192.168.1.14</div></div><div><div style="font-size: 12px; color: #80475f">Uptime</div><div id="w-up" style="font-size: 18px; font-weight: 600; line-height: 1.25">...</div></div><div><div style="font-size: 12px; color: #80475f">CPU clock</div><div id="w-freq" style="font-size: 18px; font-weight: 600; line-height: 1.25">...</div></div><div><div style="font-size: 12px; color: #80475f">Temperature</div><div id="w-temp" style="font-size: 18px; font-weight: 600; line-height: 1.25">...</div></div></div></div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px"><span style="display: flex; align-items: center; gap: 6px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#6e1f47"></path></svg><span id="w-status-text">Swarm worker, online and ready</span></span><label style="display: flex; align-items: center; gap: 8px">Availability<select id="w-avail" style="min-height: 44px; border: 1px solid #6e1f47; border-radius: 22px; background: #fff; color: #5a1634; padding: 0 14px"><option value="active">Active</option><option value="pause">Pause</option><option value="drain">Drain</option></select></label></div>
+</section>
+</div>
 
-    <!-- CONTAINERS -->
-    <div class="view" id="view-containers">
-      <section class="card">
-        <div class="card-head"><h3 class="card-title">Deploy Container</h3></div>
-        <div class="presets">
-          <button type="button" class="btn" onclick="fillPreset('gitea','gitea/gitea:latest','3000:3000',200,'GITEA__database__DB_TYPE=sqlite3')">Gitea</button>
-          <button type="button" class="btn" onclick="fillPreset('uptime-kuma','louislam/uptime-kuma:1','3001',128,'')">Uptime Kuma</button>
-          <button type="button" class="btn" onclick="fillPreset('adguard','adguard/adguardhome:latest','3000:3000',96,'')">AdGuard Home</button>
-          <button type="button" class="btn" onclick="fillPreset('vaultwarden','vaultwarden/server:latest','8082:80',64,'')">Vaultwarden</button>
-          <button type="button" class="btn" onclick="fillPreset('mosquitto','eclipse-mosquitto:2','1883',32,'')">Mosquitto</button>
-        </div>
-        <form id="deployForm">
-          <div class="form-grid">
-            <div class="field"><label for="dName">Name</label><input id="dName" placeholder="my-app" required /></div>
-            <div class="field"><label for="dImage">Image</label><input id="dImage" placeholder="nginx:alpine" required /></div>
-            <div class="field"><label for="dPort">Port</label><input id="dPort" placeholder="8085:80" /></div>
-            <div class="field"><label for="dRep">Replicas</label><input id="dRep" type="number" min="1" max="6" value="1" /></div>
-            <div class="field"><label for="dMem">Memory (MB)</label><input id="dMem" type="number" min="16" max="512" value="64" /></div>
-            <div class="field"><label for="dVol">Volume</label><input id="dVol" placeholder="/opt/data:/data" /></div>
-          </div>
-          <div class="field" style="margin-top:12px"><label for="dEnv">Env (KEY=VALUE)</label><textarea id="dEnv" rows="2" placeholder="TZ=UTC"></textarea></div>
-          <div style="margin-top:14px"><button type="submit" class="btn btn-primary">Deploy</button></div>
-        </form>
-      </section>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 260px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">CPU<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div><div style="font-size: 12px; color: #80475f">pi-manager</div><div id="m-cpu" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px"><span style="height: 34px; border-radius: 9px; background: #ffd3e4; overflow: hidden; display: flex; align-items: flex-end"><span id="m-c0" style="width: 100%; height: 0%; background: #c4286e"></span></span><span style="height: 34px; border-radius: 9px; background: #ffd3e4; overflow: hidden; display: flex; align-items: flex-end"><span id="m-c1" style="width: 100%; height: 0%; background: #c4286e"></span></span><span style="height: 34px; border-radius: 9px; background: #ffd3e4; overflow: hidden; display: flex; align-items: flex-end"><span id="m-c2" style="width: 100%; height: 0%; background: #c4286e"></span></span><span style="height: 34px; border-radius: 9px; background: #ffd3e4; overflow: hidden; display: flex; align-items: flex-end"><span id="m-c3" style="width: 100%; height: 0%; background: #c4286e"></span></span></div></div>
+<div><div style="font-size: 12px; color: #80475f">pi-worker</div><div id="w-cpu" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px"><span style="height: 34px; border-radius: 9px; background: #ebcddb; overflow: hidden; display: flex; align-items: flex-end"><span id="w-c0" style="width: 100%; height: 0%; background: #6e1f47"></span></span><span style="height: 34px; border-radius: 9px; background: #ebcddb; overflow: hidden; display: flex; align-items: flex-end"><span id="w-c1" style="width: 100%; height: 0%; background: #6e1f47"></span></span><span style="height: 34px; border-radius: 9px; background: #ebcddb; overflow: hidden; display: flex; align-items: flex-end"><span id="w-c2" style="width: 100%; height: 0%; background: #6e1f47"></span></span><span style="height: 34px; border-radius: 9px; background: #ebcddb; overflow: hidden; display: flex; align-items: flex-end"><span id="w-c3" style="width: 100%; height: 0%; background: #6e1f47"></span></span></div></div>
+</div><div style="font-size: 12px; color: #80475f">4 cores each, fill shows node average</div>
+</section>
 
-      <section class="card">
-        <div class="card-head"><h3 class="card-title">Running Services</h3></div>
-        <table><thead><tr><th>Service</th><th>Replicas</th><th>Image</th><th>Open</th><th>Actions</th></tr></thead><tbody id="svcsBody"></tbody></table>
-      </section>
+<section style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Memory<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="text-align: center"><div style="font-size: 12px; color: #80475f">pi-manager</div><svg viewBox="0 0 120 70" aria-hidden="true" style="width: 100%; max-width: 140px"><path d="M14 62A46 46 0 0 1 106 62" fill="none" stroke="#ffd3e4" stroke-width="16" stroke-linecap="round"></path><path id="m-mem-arc" d="M14 62A46 46 0 0 1 106 62" fill="none" stroke="#c4286e" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 200"></path></svg><div id="m-mem-pct" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="m-mem-used" style="font-size: 12px; color: #80475f">...</div><div id="m-mem-free" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="text-align: center"><div style="font-size: 12px; color: #80475f">pi-worker</div><svg viewBox="0 0 120 70" aria-hidden="true" style="width: 100%; max-width: 140px"><path d="M14 62A46 46 0 0 1 106 62" fill="none" stroke="#ebcddb" stroke-width="16" stroke-linecap="round"></path><path id="w-mem-arc" d="M14 62A46 46 0 0 1 106 62" fill="none" stroke="#6e1f47" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 200"></path></svg><div id="w-mem-pct" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="w-mem-used" style="font-size: 12px; color: #80475f">...</div><div id="w-mem-free" style="font-size: 12px; color: #80475f">...</div></div>
+</div>
+</section>
 
-      <div class="logs-panel" id="logsPanel">
-        <div class="logs-head"><span id="logsTitle">Logs</span><button class="btn" id="closeLogs">Close</button></div>
-        <pre class="logs-body" id="logsBody"></pre>
-      </div>
-    </div>
+<section style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Disk<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="text-align: center"><div style="font-size: 12px; color: #80475f">pi-manager</div><svg viewBox="0 0 80 124" aria-hidden="true" style="width: 70px"><path d="M8 12V112C8 118 22 122 40 122S72 118 72 112V12" fill="#ffd3e4" opacity=".55"></path><path id="m-disk-liq" d="M8 112V112C8 118 22 122 40 122S72 118 72 112V112Z" fill="#c4286e"></path><ellipse cx="40" cy="12" rx="32" ry="9" fill="#ffd3e4" stroke="#c4286e" stroke-width="2"></ellipse></svg><div id="m-disk-pct" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="m-disk-used" style="font-size: 12px; color: #80475f">...</div><div id="m-disk-avail" style="font-size: 12px; color: #80475f">...</div></div>
+<div style="text-align: center"><div style="font-size: 12px; color: #80475f">pi-worker</div><svg viewBox="0 0 80 124" aria-hidden="true" style="width: 70px"><path d="M8 12V112C8 118 22 122 40 122S72 118 72 112V12" fill="#ebcddb" opacity=".55"></path><path id="w-disk-liq" d="M8 112V112C8 118 22 122 40 122S72 118 72 112V112Z" fill="#6e1f47"></path><ellipse cx="40" cy="12" rx="32" ry="9" fill="#ebcddb" stroke="#6e1f47" stroke-width="2"></ellipse></svg><div id="w-disk-pct" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div><div id="w-disk-used" style="font-size: 12px; color: #80475f">...</div><div id="w-disk-avail" style="font-size: 12px; color: #80475f">...</div></div>
+</div>
+</section>
 
-    <!-- STACKS -->
-    <div class="view" id="view-stacks">
-      <section class="card">
-        <div class="card-head"><h3 class="card-title">Deploy Stack</h3></div>
-        <form id="stackForm">
-          <div class="field" style="max-width:260px;margin-bottom:12px"><label for="sName">Stack name</label><input id="sName" placeholder="my-stack" required /></div>
-          <div class="field"><label for="sYaml">Compose YAML</label><textarea id="sYaml" rows="7" required></textarea></div>
-          <div style="margin-top:14px"><button type="submit" class="btn btn-primary">Deploy Stack</button></div>
-        </form>
-      </section>
-      <section class="card"><div class="card-head"><h3 class="card-title">Active Stacks</h3></div><table><thead><tr><th>Stack</th><th>Services</th><th>Actions</th></tr></thead><tbody id="stacksBody"></tbody></table></section>
-    </div>
+<section style="flex: 1 1 240px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Temperature<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2><span style="font-size: 12px; color: #80475f">scale 0 to 85 °C</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="text-align: center"><div style="font-size: 12px; color: #80475f">pi-manager</div><svg viewBox="0 0 60 140" aria-hidden="true" style="width: 56px"><rect x="20" y="6" width="20" height="108" rx="10" fill="#ffd3e4"></rect><rect id="m-temp-bar" x="25" y="114" width="10" height="4" rx="5" fill="#c4286e"></rect><circle cx="30" cy="118" r="18" fill="#c4286e"></circle></svg><div id="m-temp-big" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div></div>
+<div style="text-align: center"><div style="font-size: 12px; color: #80475f">pi-worker</div><svg viewBox="0 0 60 140" aria-hidden="true" style="width: 56px"><rect x="20" y="6" width="20" height="108" rx="10" fill="#ebcddb"></rect><rect id="w-temp-bar" x="25" y="114" width="10" height="4" rx="5" fill="#6e1f47"></rect><circle cx="30" cy="118" r="18" fill="#6e1f47"></circle></svg><div id="w-temp-big" style="font-size: 24px; font-weight: 600; line-height: 1.25">...</div></div>
+</div>
+</section>
+</div>
 
-    <!-- STORAGE -->
-    <div class="view" id="view-storage">
-      <section class="card">
-        <form id="pullForm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <input id="pImage" placeholder="nginx:alpine" required style="width:260px" />
-          <button type="submit" class="btn btn-primary">Pull image</button>
-          <button type="button" class="btn btn-danger" onclick="pruneSys()">Prune unused</button>
-        </form>
-      </section>
-      <div class="dual">
-        <section class="card"><div class="card-head"><h3 class="card-title">Images</h3></div><table><thead><tr><th>Repository:Tag</th><th>Size</th><th>Actions</th></tr></thead><tbody id="imgsBody"></tbody></table></section>
-        <section class="card"><div class="card-head"><h3 class="card-title">Volumes</h3></div><table><thead><tr><th>Volume</th><th>Driver</th></tr></thead><tbody id="volsBody"></tbody></table></section>
-      </div>
-    </div>
-  </main>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Load average<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: flex; gap: 16px; font-size: 12px"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #c4286e"></span>pi-manager</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #8a3a62"></span>pi-worker</span></div>
+<svg id="loadChart" viewBox="0 0 310 166" role="img" aria-label="Load average at 1, 5 and 15 minutes" style="width: 100%; font-size: 12px; font-family: inherit; color: #5a1634" fill="#5a1634"></svg>
+</section>
 
-  <script>
-    const h = { m: [], w: [] };
-    let live = true, demoMode = false;
-    const demoState = {
-      nodes: [["pi-manager", "Ready", "Active", "Leader"], ["pi-worker", "Ready", "Active", ""]],
-      services: [
-        ["gitea", "replicated", "1/1", "gitea/gitea:latest", "*:3000->3000/tcp"],
-        ["web", "replicated", "2/2", "nginx:alpine", "*:80->80/tcp"]
-      ],
-      stacks: [["core", "2"]],
-      images: [["gitea/gitea:latest", "img1", "112.0MB"], ["nginx:alpine", "img2", "24.0MB"]],
-      volumes: [["gitea_data", "local"]]
-    };
+<section style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Network speed<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2><span style="font-size: 12px; color: #80475f">right now</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>manager receiving</span><span style="height: 14px; border-radius: 7px; background: #ffd3e4"><span id="nrx-m-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #c4286e"></span></span><span id="nrx-m-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>manager sending</span><span style="height: 14px; border-radius: 7px; background: #ffd3e4"><span id="ntx-m-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #c4286e"></span></span><span id="ntx-m-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>worker receiving</span><span style="height: 14px; border-radius: 7px; background: #ebcddb"><span id="nrx-w-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #6e1f47"></span></span><span id="nrx-w-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>worker sending</span><span style="height: 14px; border-radius: 7px; background: #ebcddb"><span id="ntx-w-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #6e1f47"></span></span><span id="ntx-w-val" style="text-align: right; font-weight: 600">...</span></div>
+</section>
 
-    const liveSwitch = document.getElementById("liveSwitch");
-    const actionMsg = document.getElementById("actionMsg");
+<section style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Network total<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2><span style="font-size: 12px; color: #80475f">since start</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>manager received</span><span style="height: 14px; border-radius: 7px; background: #ffd3e4"><span id="trx-m-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #c4286e"></span></span><span id="trx-m-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>manager sent</span><span style="height: 14px; border-radius: 7px; background: #ffd3e4"><span id="ttx-m-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #c4286e"></span></span><span id="ttx-m-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>worker received</span><span style="height: 14px; border-radius: 7px; background: #ebcddb"><span id="trx-w-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #6e1f47"></span></span><span id="trx-w-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>worker sent</span><span style="height: 14px; border-radius: 7px; background: #ebcddb"><span id="ttx-w-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #6e1f47"></span></span><span id="ttx-w-val" style="text-align: right; font-weight: 600">...</span></div>
+</section>
+</div>
 
-    document.querySelectorAll("#navTabs .nav-item").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll("#navTabs .nav-item").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("view-" + btn.dataset.view).classList.add("active");
-      };
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Uptime<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>pi-manager</span><span style="height: 14px; border-radius: 7px; background: #ffd3e4"><span id="up-m-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #c4286e"></span></span><span id="up-m-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>pi-worker</span><span style="height: 14px; border-radius: 7px; background: #ebcddb"><span id="up-w-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #6e1f47"></span></span><span id="up-w-val" style="text-align: right; font-weight: 600">...</span></div>
+</section>
+
+<section style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; background: #fff7fa; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Swap<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>pi-manager</span><span style="height: 14px; border-radius: 7px; background: #ffd3e4"><span id="sw-m-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #c4286e"></span></span><span id="sw-m-val" style="text-align: right; font-weight: 600">...</span></div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 68px; align-items: center; gap: 10px; font-size: 12px"><span>pi-worker</span><span style="height: 14px; border-radius: 7px; background: #ebcddb"><span id="sw-w-bar" style="display: block; width: 0%; height: 14px; border-radius: 7px; background: #6e1f47"></span></span><span id="sw-w-val" style="text-align: right; font-weight: 600">...</span></div>
+<div id="swapCap" style="font-size: 12px; color: #80475f">...</div>
+</section>
+
+<section style="flex: 1 1 420px; min-width: 0; box-sizing: border-box; background: #ffe8f1; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Published services<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2></div>
+<div id="pubSvcs" style="display: flex; flex-direction: column; gap: 10px"></div>
+</section>
+</div>
+
+</div>
+
+<div id="view-containers" class="view">
+<section class="pink-card">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Deploy Container<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<div id="presetBtns" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="btn" data-p="gitea|gitea/gitea:latest|3000:3000|200|GITEA__database__DB_TYPE=sqlite3">Gitea</button>
+<button type="button" class="btn" data-p="uptime-kuma|louislam/uptime-kuma:1|3001|128|">Uptime Kuma</button>
+<button type="button" class="btn" data-p="adguard|adguard/adguardhome:latest|3000:3000|96|">AdGuard Home</button>
+<button type="button" class="btn" data-p="vaultwarden|vaultwarden/server:latest|8082:80|64|">Vaultwarden</button>
+<button type="button" class="btn" data-p="mosquitto|eclipse-mosquitto:2|1883|32|">Mosquitto</button>
+</div>
+<form id="deployForm" style="display: flex; flex-direction: column; gap: 12px">
+<div class="form-grid">
+<div class="field"><label for="dName">Name</label><input id="dName" placeholder="my-app" required></div>
+<div class="field"><label for="dImage">Image</label><input id="dImage" placeholder="nginx:alpine" required></div>
+<div class="field"><label for="dPort">Port</label><input id="dPort" placeholder="8085:80"></div>
+<div class="field"><label for="dRep">Replicas</label><input id="dRep" type="number" min="1" max="6" value="1"></div>
+<div class="field"><label for="dMem">Memory (MB)</label><input id="dMem" type="number" min="16" max="512" value="64"></div>
+<div class="field"><label for="dVol">Volume</label><input id="dVol" placeholder="/opt/data:/data"></div>
+</div>
+<div class="field"><label for="dEnv">Env (KEY=VALUE)</label><textarea id="dEnv" rows="2" placeholder="TZ=Asia/Kolkata"></textarea></div>
+<div><button type="submit" class="btn-primary">Deploy service</button></div>
+</form>
+</section>
+
+<section class="pink-card">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Running Services<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<div class="table-wrap"><table><thead><tr><th>Service</th><th>Replicas</th><th>Image</th><th>Open</th><th>Actions</th></tr></thead><tbody id="svcsBody"></tbody></table></div>
+</section>
+
+<section id="logsPanel" class="pink-card" style="display: none">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 id="logsTitle" style="margin: 0; font-size: 17px; font-weight: 600">Logs</h2><button type="button" id="closeLogs" class="btn">Close</button></div>
+<pre id="logsBody" style="margin: 0; padding: 14px; border-radius: 18px; background: #fff; color: #5a1634; border: 1px solid #ffd3e4; max-height: 360px; overflow: auto; font-size: 12px; line-height: 1.5; white-space: pre-wrap"></pre>
+</section>
+</div>
+
+<div id="view-stacks" class="view">
+<section class="pink-card">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Deploy Stack<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<form id="stackForm" style="display: flex; flex-direction: column; gap: 12px">
+<div class="field" style="max-width: 280px"><label for="sName">Stack name</label><input id="sName" placeholder="my-stack" required></div>
+<div class="field"><label for="sYaml">Compose YAML</label><textarea id="sYaml" rows="7" required></textarea></div>
+<div><button type="submit" class="btn-primary">Deploy stack</button></div>
+</form>
+</section>
+
+<section class="pink-card">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Active Stacks<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<div class="table-wrap"><table><thead><tr><th>Stack</th><th>Services</th><th>Actions</th></tr></thead><tbody id="stacksBody"></tbody></table></div>
+</section>
+</div>
+
+<div id="view-storage" class="view">
+<section class="pink-card">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Pull &amp; Cleanup<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<form id="pullForm" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<label for="pImage" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Image reference</label>
+<input id="pImage" placeholder="nginx:alpine" required style="box-sizing:border-box;min-height:44px;width:260px;max-width:100%;border:2px solid #e2558f;border-radius:22px;background:#fff;color:#5a1634;padding:0 16px;font-size:13px">
+<button type="submit" class="btn-primary">Pull image</button>
+<button type="button" id="pruneBtn" class="btn btn-danger" style="min-height:44px;padding:0 18px;border-radius:22px">Prune unused</button>
+</form>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="pink-card" style="flex: 1 1 480px; min-width: 0">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Images<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<div class="table-wrap"><table><thead><tr><th>Repository:Tag</th><th>Size</th><th>Actions</th></tr></thead><tbody id="imgsBody"></tbody></table></div>
+</section>
+<section class="pink-card" style="flex: 1 1 320px; min-width: 0">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px">Volumes<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#c4286e"></path></svg></h2>
+<div class="table-wrap"><table><thead><tr><th>Volume</th><th>Driver</th></tr></thead><tbody id="volsBody"></tbody></table></div>
+</section>
+</div>
+</div>
+
+<div style="display: flex; justify-content: center; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#e2558f"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#b31f62"></path></svg><span>Two Pis, one happy cluster</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#b31f62"></path></svg><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; flex: none;"><path d="M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z" fill="#e2558f"></path></svg></div>
+</main>
+</div>
+
+<script>
+const SVG_NS = "http://www.w3.org/2000/svg";
+const HEART_D = "M12 21C5 15 2 12 2 8.2C2 5.3 4.2 3.5 6.7 3.5C9 3.5 11 5 12 7C13 5 15 3.5 17.3 3.5C19.8 3.5 22 5.3 22 8.2C22 12 19 15 12 21Z";
+let live = true;
+let demoMode = location.protocol === "file:";
+const liveToggle = document.getElementById("liveToggle");
+const actionMsg = document.getElementById("actionMsg");
+const modeBadge = document.getElementById("modeBadge");
+
+const demoState = {
+  nodes: [["pi-manager", "Ready", "Active", "Leader"], ["pi-worker", "Ready", "Active", ""]],
+  services: [
+    ["gitea", "replicated", "1/1", "gitea/gitea:latest", "*:3000->3000/tcp"],
+    ["web", "replicated", "2/2", "nginx:alpine", "*:80->80/tcp"]
+  ],
+  stacks: [["core", "2"]],
+  images: [["gitea/gitea:latest", "img1", "112.0MB"], ["nginx:alpine", "img2", "24.0MB"]],
+  volumes: [["gitea_data", "local"]]
+};
+
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+  if (text !== undefined) el.textContent = String(text);
+  return el;
+}
+
+function makeHeartSvg(size, fill) {
+  const s = svgEl("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", style: `width: ${size}px; height: ${size}px; flex: none;` });
+  s.appendChild(svgEl("path", { d: HEART_D, fill }));
+  return s;
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = String(val);
+}
+
+function fmtNum(v, decimals = 1) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "0";
+  return Number(n.toFixed(decimals)).toString();
+}
+
+function parseUpMins(str) {
+  if (!str) return 0;
+  let mins = 0;
+  const dm = String(str).match(/(\d+)d/);
+  const hm = String(str).match(/(\d+)h/);
+  const mm = String(str).match(/(\d+)m/);
+  if (dm) mins += parseInt(dm[1], 10) * 1440;
+  if (hm) mins += parseInt(hm[1], 10) * 60;
+  if (mm) mins += parseInt(mm[1], 10);
+  return mins;
+}
+
+function fmtRate(kbps) {
+  const v = Number(kbps) || 0;
+  if (v >= 1024) return fmtNum(v / 1024, 1) + " MB/s";
+  return fmtNum(v, 1) + " KB/s";
+}
+
+function fmtData(mb) {
+  const v = Number(mb) || 0;
+  if (v >= 1024) return fmtNum(v / 1024, 2) + " GB";
+  return fmtNum(v, 1) + " MB";
+}
+
+function extractPorts(s) {
+  return [...new Set([...String(s || "").matchAll(/:(\d+)->/g)].map(x => x[1]))];
+}
+
+function titleCase(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : "";
+}
+
+function switchView(viewName) {
+  const target = document.getElementById("view-" + viewName);
+  if (!target) return;
+  document.querySelectorAll("#mainNav a[data-view]").forEach(a => {
+    const active = a.dataset.view === viewName;
+    a.classList.toggle("active", active);
+    if (active) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  target.classList.add("active");
+}
+
+document.querySelectorAll("#mainNav a[data-view]").forEach(a => {
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    switchView(a.dataset.view);
+    history.replaceState(null, "", "#" + a.dataset.view);
+  });
+});
+
+if (location.hash) {
+  const h = location.hash.slice(1);
+  if (["dashboard", "containers", "stacks", "storage"].includes(h)) switchView(h);
+}
+
+liveToggle.addEventListener("change", () => {
+  live = liveToggle.checked;
+  if (live && !document.hidden) poll();
+});
+
+document.getElementById("closeLogs").addEventListener("click", () => {
+  document.getElementById("logsPanel").style.display = "none";
+});
+
+document.getElementById("presetBtns").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-p]");
+  if (!btn) return;
+  const [name, image, port, mem, env] = btn.dataset.p.split("|");
+  document.getElementById("dName").value = name;
+  document.getElementById("dImage").value = image;
+  document.getElementById("dPort").value = port;
+  document.getElementById("dMem").value = mem;
+  document.getElementById("dEnv").value = env;
+});
+
+function flash(text, isErr = false) {
+  actionMsg.textContent = text;
+  actionMsg.className = isErr ? "flash-pill err" : "flash-pill";
+  actionMsg.style.display = "inline-flex";
+  setTimeout(() => {
+    if (actionMsg.textContent === text) {
+      actionMsg.style.display = "none";
+      actionMsg.textContent = "";
+    }
+  }, 4000);
+}
+
+function simStats(host, baseCpu, freq, baseMem, temp) {
+  const j = (n, span = 3.0) => +(n + (Math.random() - 0.5) * span).toFixed(1);
+  const cpu = Math.max(0.4, j(baseCpu, 2.5));
+  return {
+    host,
+    cpu_pct: cpu,
+    cpu_freq: freq,
+    cpu_count: 4,
+    temp_c: j(temp, 1.4),
+    mem_pct: +((baseMem / 0.93) * 100).toFixed(1),
+    mem_used: baseMem,
+    mem_total: 0.93,
+    mem_free: +(0.93 - baseMem).toFixed(3),
+    swap_used: 0.0,
+    swap_total: 2.93,
+    disk_pct: host === "pi-manager" ? 9.7 : 12.5,
+    disk_used: host === "pi-manager" ? 5.4 : 7.0,
+    disk_avail: host === "pi-manager" ? 48.1 : 46.6,
+    disk_total: 55.9,
+    net_rx_kbps: Math.max(0.1, j(host === "pi-manager" ? 2.7 : 0.4, 2.0)),
+    net_tx_kbps: Math.max(0.1, j(host === "pi-manager" ? 0.6 : 0.2, 0.8)),
+    net_rx_mb: host === "pi-manager" ? 8.0 : 68.2,
+    net_tx_mb: host === "pi-manager" ? 24.1 : 4.9,
+    uptime: host === "pi-manager" ? "1h 16m" : "0h 55m",
+    load_avg: host === "pi-manager" ? "0.24 0.31 0.29" : "0.14 0.19 0.22"
+  };
+}
+
+function handleDemoAction(url, body) {
+  if (url === "/api/service/scale") {
+    const s = demoState.services.find(x => x[0] === body.name);
+    if (s) s[2] = `${body.replicas}/${body.replicas}`;
+  } else if (url === "/api/service/remove") {
+    demoState.services = demoState.services.filter(x => x[0] !== body.name);
+  } else if (url === "/api/service/deploy") {
+    const port = body.port ? `*:${body.port.split(":")[0]}->${body.port.split(":").pop()}/tcp` : "";
+    demoState.services.push([body.name, "replicated", `${body.replicas}/${body.replicas}`, body.image, port]);
+  } else if (url === "/api/node/availability") {
+    const n = demoState.nodes.find(x => x[0] === body.node);
+    if (n) n[2] = titleCase(body.availability);
+  } else if (url === "/api/stack/deploy") {
+    demoState.stacks.push([body.name, "1"]);
+  } else if (url === "/api/stack/remove") {
+    demoState.stacks = demoState.stacks.filter(x => x[0] !== body.name);
+  } else if (url === "/api/image/pull") {
+    demoState.images.push([body.image, "demo" + Date.now().toString(16).slice(-6), "38.0MB"]);
+  } else if (url === "/api/image/remove") {
+    demoState.images = demoState.images.filter(x => x[1] !== body.id);
+  }
+}
+
+async function postApi(url, body) {
+  if (demoMode) {
+    handleDemoAction(url, body);
+    poll();
+    return true;
+  }
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { flash(j.error || "Failed", true); return false; }
+  if (j.demo) handleDemoAction(url, body);
+  poll();
+  return true;
+}
+
+async function scaleSvc(name, rep) { if (rep >= 0 && await postApi("/api/service/scale", { name, replicas: rep })) flash(`Scaled ${name} to ${rep}`); }
+async function restartSvc(name) { if (await postApi("/api/service/restart", { name })) flash(`Restarted ${name}`); }
+async function removeSvc(name) { if (confirm(`Remove "${name}"?`) && await postApi("/api/service/remove", { name })) flash(`Removed ${name}`); }
+async function removeStack(name) { if (confirm(`Remove stack "${name}"?`) && await postApi("/api/stack/remove", { name })) flash(`Removed ${name}`); }
+async function removeImg(id) { if (confirm("Remove image?") && await postApi("/api/image/remove", { id })) flash("Removed image"); }
+async function pruneSys() { if (confirm("Prune unused data?") && await postApi("/api/system/prune", {})) flash("Pruned"); }
+async function setAvail(node, availability) { if (await postApi("/api/node/availability", { node, availability })) flash(`${node}: ${availability}`); }
+
+async function viewLogs(name) {
+  const panel = document.getElementById("logsPanel");
+  document.getElementById("logsTitle").textContent = name + " logs";
+  panel.style.display = "flex";
+  if (demoMode) {
+    document.getElementById("logsBody").textContent = `[demo] ${new Date().toISOString()} ${name} listening and healthy`;
+    return;
+  }
+  document.getElementById("logsBody").textContent = "Loading...";
+  const r = await fetch(`/api/logs?service=${encodeURIComponent(name)}`);
+  const j = await r.json().catch(() => ({}));
+  document.getElementById("logsBody").textContent = j.logs || j.error || "(empty)";
+}
+
+document.getElementById("m-avail").addEventListener("change", (e) => setAvail("pi-manager", e.target.value));
+document.getElementById("w-avail").addEventListener("change", (e) => setAvail("pi-worker", e.target.value));
+document.getElementById("pruneBtn").addEventListener("click", pruneSys);
+
+document.getElementById("deployForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (await postApi("/api/service/deploy", {
+    name: document.getElementById("dName").value.trim(),
+    image: document.getElementById("dImage").value.trim(),
+    port: document.getElementById("dPort").value.trim(),
+    replicas: Number(document.getElementById("dRep").value),
+    memory: Number(document.getElementById("dMem").value),
+    volume: document.getElementById("dVol").value.trim(),
+    env: document.getElementById("dEnv").value
+  })) { flash("Deployed"); e.target.reset(); }
+});
+
+document.getElementById("stackForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (await postApi("/api/stack/deploy", {
+    name: document.getElementById("sName").value.trim(),
+    yaml: document.getElementById("sYaml").value
+  })) { flash("Stack deployed"); e.target.reset(); }
+});
+
+document.getElementById("pullForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  flash("Pulling...");
+  if (await postApi("/api/image/pull", { image: document.getElementById("pImage").value.trim() })) {
+    flash("Pulled");
+    e.target.reset();
+  }
+});
+
+function updateNodeCards(p, d) {
+  if (!d) {
+    setText(p + "-up", "Offline");
+    setText(p + "-freq", "N/A");
+    setText(p + "-temp", "N/A");
+    setText(p + "-cpu", "N/A");
+    for (let i = 0; i < 4; i++) document.getElementById(`${p}-c${i}`).style.height = "0%";
+    document.getElementById(p + "-mem-arc").setAttribute("stroke-dasharray", "0 200");
+    setText(p + "-mem-pct", "N/A");
+    setText(p + "-mem-used", "Offline");
+    setText(p + "-mem-free", "N/A");
+    document.getElementById(p + "-disk-liq").setAttribute("d", "M8 112V112C8 118 22 122 40 122S72 118 72 112V112Z");
+    setText(p + "-disk-pct", "N/A");
+    setText(p + "-disk-used", "Offline");
+    setText(p + "-disk-avail", "N/A");
+    const tb = document.getElementById(p + "-temp-bar");
+    tb.setAttribute("y", "114"); tb.setAttribute("height", "4");
+    setText(p + "-temp-big", "N/A");
+    return;
+  }
+  setText(p + "-up", d.uptime);
+  setText(p + "-freq", d.cpu_freq);
+  setText(p + "-temp", fmtNum(d.temp_c, 1) + " °C");
+
+  const cpuPct = Math.min(100, Math.max(0, Number(d.cpu_pct) || 0));
+  setText(p + "-cpu", fmtNum(cpuPct, 1) + "%");
+  for (let i = 0; i < 4; i++) document.getElementById(`${p}-c${i}`).style.height = cpuPct + "%";
+
+  const memPct = Math.min(100, Math.max(0, Number(d.mem_pct) || 0));
+  const memDash = (memPct / 100 * 144.5).toFixed(1);
+  document.getElementById(p + "-mem-arc").setAttribute("stroke-dasharray", `${memDash} 200`);
+  setText(p + "-mem-pct", fmtNum(memPct, 1) + "%");
+  setText(p + "-mem-used", `${fmtNum(d.mem_used, 2)} of ${fmtNum(d.mem_total, 2)} GB used`);
+  setText(p + "-mem-free", `${fmtNum(d.mem_free, 3)} GB free`);
+
+  const diskPct = Math.min(100, Math.max(0, Number(d.disk_pct) || 0));
+  const topY = (112 - diskPct).toFixed(1);
+  document.getElementById(p + "-disk-liq").setAttribute("d", `M8 ${topY}V112C8 118 22 122 40 122S72 118 72 112V${topY}Z`);
+  setText(p + "-disk-pct", fmtNum(diskPct, 1) + "%");
+  setText(p + "-disk-used", `${fmtNum(d.disk_used, 1)} of ${fmtNum(d.disk_total, 1)} GB used`);
+  setText(p + "-disk-avail", `${fmtNum(d.disk_avail, 1)} GB available`);
+
+  const tempC = Number(d.temp_c) || 0;
+  const th = Math.max(4, Math.min(108, (tempC / 85) * 108));
+  const tb = document.getElementById(p + "-temp-bar");
+  tb.setAttribute("y", (118 - th).toFixed(1));
+  tb.setAttribute("height", th.toFixed(1));
+  setText(p + "-temp-big", fmtNum(tempC, 1) + " °C");
+}
+
+function renderLoadChart(m, w) {
+  const parseLoads = (d) => (d && d.load_avg ? String(d.load_avg).split(/\s+/).slice(0, 3).map(Number) : [0, 0, 0]).map(x => Number.isFinite(x) ? x : 0);
+  const ml = parseLoads(m);
+  const wl = parseLoads(w);
+  const maxLoad = Math.max(1.0, ...ml, ...wl);
+  const svg = document.getElementById("loadChart");
+  const els = [];
+  const xs = [20, 120, 220];
+  const labels = ["1 min", "5 min", "15 min"];
+  for (let i = 0; i < 3; i++) {
+    const mh = Math.max(2, Math.round((ml[i] / maxLoad) * 112));
+    const wh = Math.max(2, Math.round((wl[i] / maxLoad) * 112));
+    const my = 140 - mh;
+    const wy = 140 - wh;
+    els.push(svgEl("rect", { x: xs[i], y: my, width: 32, height: mh, rx: Math.min(8, Math.floor(mh / 2)), fill: "#c4286e" }));
+    els.push(svgEl("rect", { x: xs[i] + 38, y: wy, width: 32, height: wh, rx: Math.min(4, Math.floor(wh / 2)), fill: "#8a3a62" }));
+    els.push(svgEl("text", { x: xs[i] + 16, y: my - 7, "text-anchor": "middle", "font-weight": "600" }, ml[i].toFixed(2)));
+    els.push(svgEl("text", { x: xs[i] + 54, y: wy - 7, "text-anchor": "middle", "font-weight": "600" }, wl[i].toFixed(2)));
+    els.push(svgEl("text", { x: xs[i] + 35, y: 160, "text-anchor": "middle", fill: "#80475f" }, labels[i]));
+  }
+  svg.setAttribute("aria-label", `Load average at 1, 5 and 15 minutes. Manager ${ml.map(x => x.toFixed(2)).join(", ")}. Worker ${wl.map(x => x.toFixed(2)).join(", ")}.`);
+  svg.replaceChildren(...els);
+}
+
+function renderBars(m, w) {
+  const mRx = Number(m?.net_rx_kbps) || 0, mTx = Number(m?.net_tx_kbps) || 0;
+  const wRx = Number(w?.net_rx_kbps) || 0, wTx = Number(w?.net_tx_kbps) || 0;
+  const maxRate = Math.max(0.1, mRx, mTx, wRx, wTx);
+  const hasRate = (mRx + mTx + wRx + wTx) > 0;
+  [["nrx-m", mRx], ["ntx-m", mTx], ["nrx-w", wRx], ["ntx-w", wTx]].forEach(([id, v]) => {
+    document.getElementById(id + "-bar").style.width = (hasRate ? Math.min(100, (v / maxRate) * 100) : 0).toFixed(1) + "%";
+    setText(id + "-val", fmtRate(v));
+  });
+
+  const mRxM = Number(m?.net_rx_mb) || 0, mTxM = Number(m?.net_tx_mb) || 0;
+  const wRxM = Number(w?.net_rx_mb) || 0, wTxM = Number(w?.net_tx_mb) || 0;
+  const maxTot = Math.max(0.1, mRxM, mTxM, wRxM, wTxM);
+  const hasTot = (mRxM + mTxM + wRxM + wTxM) > 0;
+  [["trx-m", mRxM], ["ttx-m", mTxM], ["trx-w", wRxM], ["ttx-w", wTxM]].forEach(([id, v]) => {
+    document.getElementById(id + "-bar").style.width = (hasTot ? Math.min(100, (v / maxTot) * 100) : 0).toFixed(1) + "%";
+    setText(id + "-val", fmtData(v));
+  });
+
+  const mMins = parseUpMins(m?.uptime), wMins = parseUpMins(w?.uptime);
+  const maxUp = Math.max(1, mMins, wMins);
+  document.getElementById("up-m-bar").style.width = (m ? Math.round((mMins / maxUp) * 100) : 0) + "%";
+  document.getElementById("up-w-bar").style.width = (w ? Math.round((wMins / maxUp) * 100) : 0) + "%";
+  setText("up-m-val", m ? m.uptime : "Offline");
+  setText("up-w-val", w ? w.uptime : "Offline");
+
+  const mSwU = Number(m?.swap_used) || 0, mSwT = Number(m?.swap_total) || 0;
+  const wSwU = Number(w?.swap_used) || 0, wSwT = Number(w?.swap_total) || 0;
+  document.getElementById("sw-m-bar").style.width = (mSwT > 0 ? Math.min(100, (mSwU / mSwT) * 100) : 0).toFixed(1) + "%";
+  document.getElementById("sw-w-bar").style.width = (wSwT > 0 ? Math.min(100, (wSwU / wSwT) * 100) : 0).toFixed(1) + "%";
+  setText("sw-m-val", fmtNum(mSwU, 2) + " GB");
+  setText("sw-w-val", w ? fmtNum(wSwU, 2) + " GB" : "Offline");
+  if (m && w && Math.abs(mSwT - wSwT) < 0.05) {
+    setText("swapCap", `${fmtNum(mSwT, 2)} GB available on each node`);
+  } else {
+    setText("swapCap", `Manager ${fmtNum(mSwT, 2)} GB, Worker ${fmtNum(wSwT, 2)} GB swap`);
+  }
+}
+
+function renderTotals(d) {
+  const m = d.manager, w = d.worker;
+  const online = [m, w].filter(Boolean);
+  const nodes = d.swarm_nodes || [];
+  const totalNodes = Math.max(nodes.length, 2);
+  const readyCount = nodes.filter(n => n[1] === "Ready").length || online.length;
+  const leaders = nodes.filter(n => n[3] === "Leader").length || (m ? 1 : 0);
+  const workers = Math.max(0, readyCount - leaders);
+  setText("k-nodes", `${readyCount} of ${totalNodes}`);
+  setText("k-nodes-sub", `${leaders} leader, ${workers} worker`);
+
+  const cores = online.reduce((s, n) => s + (Number(n.cpu_count) || 0), 0);
+  const avgCpu = online.length ? online.reduce((s, n) => s + (Number(n.cpu_pct) || 0), 0) / online.length : 0;
+  setText("k-cores", cores);
+  setText("k-cores-sub", `${fmtNum(avgCpu, 1)}% average use`);
+
+  const memUsed = online.reduce((s, n) => s + (Number(n.mem_used) || 0), 0);
+  const memTot = online.reduce((s, n) => s + (Number(n.mem_total) || 0), 0);
+  const memPct = memTot > 0 ? (memUsed / memTot) * 100 : 0;
+  setText("k-mem", `${memUsed.toFixed(2)} GB`);
+  setText("k-mem-sub", `${memPct.toFixed(1)}% of ${memTot.toFixed(2)} GB`);
+
+  const diskUsed = online.reduce((s, n) => s + (Number(n.disk_used) || 0), 0);
+  const diskTot = online.reduce((s, n) => s + (Number(n.disk_total) || 0), 0);
+  const diskPct = diskTot > 0 ? (diskUsed / diskTot) * 100 : 0;
+  setText("k-disk", `${diskUsed.toFixed(1)} GB`);
+  setText("k-disk-sub", `${diskPct.toFixed(1)}% of ${diskTot.toFixed(1)} GB`);
+
+  const mNet = (Number(m?.net_rx_kbps) || 0) + (Number(m?.net_tx_kbps) || 0);
+  const wNet = (Number(w?.net_rx_kbps) || 0) + (Number(w?.net_tx_kbps) || 0);
+  setText("k-net", fmtRate(mNet + wNet));
+  if (wNet === 0 && mNet > 0) setText("k-net-sub", "all on pi-manager");
+  else if (mNet === 0 && wNet > 0) setText("k-net-sub", "all on pi-worker");
+  else if (mNet + wNet === 0) setText("k-net-sub", "idle");
+  else setText("k-net-sub", `mgr ${fmtRate(mNet)}, wrk ${fmtRate(wNet)}`);
+
+  const rxTot = online.reduce((s, n) => s + (Number(n.net_rx_mb) || 0), 0);
+  const txTot = online.reduce((s, n) => s + (Number(n.net_tx_mb) || 0), 0);
+  setText("k-data", fmtData(rxTot));
+  setText("k-data-sub", `${fmtData(txTot)} sent`);
+
+  const svcs = d.swarm_services || [];
+  let repRun = 0, repDes = 0;
+  svcs.forEach(s => {
+    const [r, des] = String(s[2] || "0/0").split("/").map(x => parseInt(x, 10) || 0);
+    repRun += r;
+    repDes += des;
+  });
+  setText("k-svcs", svcs.length);
+  setText("k-svcs-sub", `${repRun} of ${repDes} replicas running`);
+}
+
+function renderNodesStatus(d) {
+  const nodes = d.swarm_nodes || [];
+  const findNode = (host) => nodes.find(n => n[0] === host);
+  const mn = findNode("pi-manager");
+  const wn = findNode("pi-worker");
+
+  if (mn) {
+    setText("m-status-text", mn[1] === "Ready" ? "Swarm leader, online and ready" : `Swarm leader, ${mn[1].toLowerCase()}`);
+    const msel = document.getElementById("m-avail");
+    if (document.activeElement !== msel) msel.value = (mn[2] || "active").toLowerCase();
+  }
+  if (!d.worker) {
+    setText("w-status-text", "Swarm worker, unreachable");
+  } else if (wn) {
+    setText("w-status-text", wn[1] === "Ready" ? "Swarm worker, online and ready" : `Swarm worker, ${wn[1].toLowerCase()}`);
+    const wsel = document.getElementById("w-avail");
+    if (document.activeElement !== wsel) wsel.value = (wn[2] || "active").toLowerCase();
+  }
+}
+
+function tdText(text) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  return td;
+}
+
+function makeBtn(label, cls, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = cls ? `btn ${cls}` : "btn";
+  b.textContent = label;
+  b.addEventListener("click", fn);
+  return b;
+}
+
+function renderServices(svcs) {
+  const navApps = [];
+  const pubTiles = [];
+  const host = location.hostname || "localhost";
+  const proto = location.protocol === "file:" ? "http:" : location.protocol;
+  const rows = (svcs || []).map(([name, mode, rep, img, ports]) => {
+    const [curStr, desStr] = String(rep || "0/0").split("/");
+    const cur = parseInt(curStr, 10) || 0;
+    const des = parseInt(desStr, 10) || 0;
+    const pub = extractPorts(ports);
+
+    pub.forEach((p) => {
+      const href = `${proto}//${host}:${p}/`;
+      const navA = document.createElement("a");
+      navA.href = href;
+      navA.target = "_blank";
+      navA.rel = "noopener";
+      navA.className = "nav-pill";
+      navA.textContent = pub.length > 1 ? `${titleCase(name)} :${p}` : titleCase(name);
+      navApps.push(navA);
+
+      const tile = document.createElement("a");
+      tile.href = href;
+      tile.target = "_blank";
+      tile.rel = "noopener";
+      tile.className = "svc-tile";
+
+      const left = document.createElement("span");
+      const sTop = document.createElement("span");
+      sTop.style.cssText = "display: block; font-weight: 600";
+      sTop.textContent = `${name}, port ${p}`;
+      const sSub = document.createElement("span");
+      sSub.style.cssText = "font-size: 12px; color: #80475f";
+      sSub.textContent = img;
+      left.append(sTop, sSub);
+
+      const right = document.createElement("span");
+      right.style.cssText = "display: flex; align-items: center; gap: 5px; font-size: 12px";
+      const heartCount = Math.min(6, cur);
+      for (let i = 0; i < heartCount; i++) right.appendChild(makeHeartSvg(18, "#c4286e"));
+      const repSpan = document.createElement("span");
+      repSpan.style.marginLeft = "4px";
+      repSpan.textContent = `${cur} of ${des} running`;
+      right.appendChild(repSpan);
+
+      tile.append(left, right);
+      pubTiles.push(tile);
     });
-    liveSwitch.onclick = () => { live = !live; liveSwitch.classList.toggle("off", !live); };
-    document.getElementById("closeLogs").onclick = () => { document.getElementById("logsPanel").style.display = "none"; };
 
-    function fillPreset(name, image, port, mem, env) {
-      document.getElementById("dName").value = name; document.getElementById("dImage").value = image;
-      document.getElementById("dPort").value = port; document.getElementById("dMem").value = mem;
-      document.getElementById("dEnv").value = env;
+    const tr = document.createElement("tr");
+    const tdPort = document.createElement("td");
+    if (pub.length) {
+      pub.forEach(p => {
+        const a = document.createElement("a");
+        a.className = "btn";
+        a.href = `${proto}//${host}:${p}/`;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = `:${p} ↗`;
+        tdPort.appendChild(a);
+      });
+    } else {
+      tdPort.textContent = "none";
     }
-    function flash(text, isErr = false) {
-      actionMsg.textContent = text; actionMsg.classList.toggle("err", isErr);
-      setTimeout(() => { if (actionMsg.textContent === text) actionMsg.textContent = ""; }, 4000);
+    tr.append(tdText(name), tdText(rep), tdText(img), tdPort);
+    const tdAct = document.createElement("td");
+    tdAct.className = "actions";
+    if (mode !== "global") {
+      tdAct.append(
+        makeBtn("-", "", () => scaleSvc(name, Math.max(0, cur - 1))),
+        makeBtn("+", "", () => scaleSvc(name, cur + 1))
+      );
     }
+    tdAct.append(
+      makeBtn("Restart", "", () => restartSvc(name)),
+      makeBtn("Logs", "", () => viewLogs(name)),
+      makeBtn("Remove", "btn-danger", () => removeSvc(name))
+    );
+    tr.appendChild(tdAct);
+    return tr;
+  });
 
-    function simStats(host, baseCpu, freq, baseMem, temp) {
-      const j = (n) => +(n + (Math.random() - 0.5) * 3.5).toFixed(1);
-      return {
-        host, cpu_pct: Math.max(1.2, j(baseCpu)), cpu_freq: freq, cpu_count: 4, temp_c: j(temp),
-        mem_pct: +((baseMem / 0.94) * 100).toFixed(1), mem_used: baseMem, mem_total: 0.94, mem_free: +(0.94 - baseMem).toFixed(2),
-        swap_used: 0.0, swap_total: 2.88, disk_pct: host === "pi-manager" ? 10.2 : 12.1,
-        disk_used: host === "pi-manager" ? 5.7 : 6.8, disk_avail: 48.2, disk_total: 55.9,
-        net_rx_kbps: Math.max(0.2, j(3.4)), net_tx_kbps: Math.max(0.2, j(2.1)),
-        net_rx_mb: host === "pi-manager" ? 42.6 : 18.4, net_tx_mb: host === "pi-manager" ? 29.1 : 12.8,
-        uptime: "1h 12m", load_avg: host === "pi-manager" ? "0.18 0.21 0.19" : "0.14 0.16 0.15"
-      };
-    }
+  if (!pubTiles.length) {
+    const empty = document.createElement("div");
+    empty.style.cssText = "padding: 14px 16px; border-radius: 18px; background: #fff; font-size: 13px; color: #80475f";
+    empty.textContent = "No published services running";
+    pubTiles.push(empty);
+  }
+  document.getElementById("navApps").replaceChildren(...navApps);
+  document.getElementById("pubSvcs").replaceChildren(...pubTiles);
+  document.getElementById("svcsBody").replaceChildren(...rows);
+}
 
-    async function postApi(url, body) {
-      if (demoMode) {
-        if (url === "/api/service/scale") {
-          const s = demoState.services.find(x => x[0] === body.name);
-          if (s) s[2] = `${body.replicas}/${body.replicas}`;
-        } else if (url === "/api/service/remove") {
-          demoState.services = demoState.services.filter(x => x[0] !== body.name);
-        } else if (url === "/api/service/deploy") {
-          demoState.services.push([body.name, "replicated", `${body.replicas}/${body.replicas}`, body.image, body.port ? `*:${body.port.split(":")[0]}->${body.port.split(":").pop()}/tcp` : ""]);
-        } else if (url === "/api/node/availability") {
-          const n = demoState.nodes.find(x => x[0] === body.node);
-          if (n) n[2] = body.availability === "drain" ? "Drain" : "Active";
-        }
-        poll(); return true;
-      }
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { flash(j.error || "Failed", true); return false; }
-      poll(); return true;
-    }
-    async function scaleSvc(name, rep) { if (rep >= 0 && await postApi("/api/service/scale", { name, replicas: rep })) flash(`Scaled ${name} to ${rep}`); }
-    async function restartSvc(name) { if (await postApi("/api/service/restart", { name })) flash(`Restarted ${name}`); }
-    async function removeSvc(name) { if (confirm(`Remove "${name}"?`) && await postApi("/api/service/remove", { name })) flash(`Removed ${name}`); }
-    async function removeStack(name) { if (confirm(`Remove stack "${name}"?`) && await postApi("/api/stack/remove", { name })) flash(`Removed ${name}`); }
-    async function removeImg(id) { if (confirm("Remove image?") && await postApi("/api/image/remove", { id })) flash("Removed image"); }
-    async function pruneSys() { if (confirm("Prune unused data?") && await postApi("/api/system/prune", {})) flash("Pruned"); }
-    async function setAvail(node, availability) { if (await postApi("/api/node/availability", { node, availability })) flash(`${node}: ${availability}`); }
-    async function viewLogs(name) {
-      const panel = document.getElementById("logsPanel");
-      document.getElementById("logsTitle").textContent = name;
-      panel.style.display = "block";
-      if (demoMode) {
-        document.getElementById("logsBody").textContent = `[demo] ${new Date().toISOString()} ${name} listening and healthy`;
+function renderResources(rm) {
+  const stacks = (rm.stacks || []).map(([n, c]) => {
+    const tr = document.createElement("tr");
+    tr.append(tdText(n), tdText(c));
+    const td = document.createElement("td");
+    td.appendChild(makeBtn("Remove", "btn-danger", () => removeStack(n)));
+    tr.appendChild(td);
+    return tr;
+  });
+  if (!stacks.length) {
+    const tr = document.createElement("tr");
+    const td = tdText("No stacks deployed");
+    td.colSpan = 3; td.style.color = "#80475f";
+    tr.appendChild(td); stacks.push(tr);
+  }
+  document.getElementById("stacksBody").replaceChildren(...stacks);
+
+  document.getElementById("imgsBody").replaceChildren(...(rm.images || []).map(([repo, id, sz]) => {
+    const tr = document.createElement("tr");
+    tr.append(tdText(repo), tdText(sz));
+    const td = document.createElement("td");
+    td.appendChild(makeBtn("Remove", "btn-danger", () => removeImg(id)));
+    tr.appendChild(td);
+    return tr;
+  }));
+
+  document.getElementById("volsBody").replaceChildren(...(rm.volumes || []).map(([n, drv]) => {
+    const tr = document.createElement("tr");
+    tr.append(tdText(n), tdText(drv));
+    return tr;
+  }));
+}
+
+function applyPayload(d) {
+  updateNodeCards("m", d.manager);
+  updateNodeCards("w", d.worker);
+  renderLoadChart(d.manager, d.worker);
+  renderBars(d.manager, d.worker);
+  renderTotals(d);
+  renderNodesStatus(d);
+  renderServices(d.swarm_services);
+  renderResources(d);
+}
+
+async function poll() {
+  try {
+    if (!demoMode) {
+      const r = await fetch("/api/stats");
+      if (r.ok) {
+        const d = await r.json();
+        applyPayload(d);
         return;
       }
-      document.getElementById("logsBody").textContent = "Loading...";
-      const r = await fetch(`/api/logs?service=${encodeURIComponent(name)}`);
-      const j = await r.json().catch(() => ({}));
-      document.getElementById("logsBody").textContent = j.logs || j.error || "";
     }
+  } catch (_) {}
+  demoMode = true;
+  modeBadge.style.display = "inline-flex";
+  applyPayload({
+    manager: simStats("pi-manager", 2.0, "1200 MHz", 0.32, 39.2),
+    worker: simStats("pi-worker", 0.8, "1300 MHz", 0.31, 37.6),
+    swarm_nodes: demoState.nodes,
+    swarm_services: demoState.services,
+    stacks: demoState.stacks,
+    images: demoState.images,
+    volumes: demoState.volumes
+  });
+}
 
-    document.getElementById("deployForm").onsubmit = async (e) => {
-      e.preventDefault();
-      if (await postApi("/api/service/deploy", {
-        name: document.getElementById("dName").value.trim(), image: document.getElementById("dImage").value.trim(),
-        port: document.getElementById("dPort").value.trim(), replicas: Number(document.getElementById("dRep").value),
-        memory: Number(document.getElementById("dMem").value), volume: document.getElementById("dVol").value.trim(),
-        env: document.getElementById("dEnv").value
-      })) { flash("Deployed"); e.target.reset(); }
-    };
-    document.getElementById("stackForm").onsubmit = async (e) => {
-      e.preventDefault();
-      if (await postApi("/api/stack/deploy", { name: document.getElementById("sName").value.trim(), yaml: document.getElementById("sYaml").value })) { flash("Stack deployed"); e.target.reset(); }
-    };
-    document.getElementById("pullForm").onsubmit = async (e) => {
-      e.preventDefault(); flash("Pulling...");
-      if (await postApi("/api/image/pull", { image: document.getElementById("pImage").value.trim() })) { flash("Pulled"); e.target.reset(); }
-    };
-
-    function svgEl(tag, attrs, text) {
-      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
-      if (text !== undefined) el.textContent = text;
-      return el;
-    }
-    function drawChart(id, arr) {
-      const svg = document.getElementById(id);
-      if (arr.length < 2) { svg.replaceChildren(); return; }
-      const max = Math.max(20, ...arr);
-      const nodes = [];
-      [0, 0.5, 1].forEach(f => {
-        const y = 70 - f * 56;
-        nodes.push(svgEl("line", { x1: 28, y1: y, x2: 416, y2: y, stroke: "#ece7df", "stroke-width": 1 }));
-        nodes.push(svgEl("text", { x: 0, y: y + 4, fill: "#71717a", "font-size": 10 }, Math.round(f * max) + "%"));
-      });
-      const pts = arr.map((v, i) => [32 + (i / (arr.length - 1)) * 380, 70 - (v / max) * 56]);
-      const poly = pts.map(p => p.join(",")).join(" ");
-      nodes.push(svgEl("polygon", { fill: "rgba(249,115,22,0.16)", points: `32,70 ${poly} 412,70` }));
-      nodes.push(svgEl("polyline", { fill: "none", stroke: "#f97316", "stroke-width": 2, points: poly }));
-      pts.forEach(([x, y]) => {
-        nodes.push(svgEl("circle", { cx: x, cy: y, r: 2.8, fill: "#fff", stroke: "#c2410c", "stroke-width": 1.8 }));
-      });
-      svg.replaceChildren(...nodes);
-    }
-
-    function updateNode(p, d) {
-      document.getElementById(p + "-cores").textContent = `${d.cpu_count} cores`;
-      document.getElementById(p + "-cpu").textContent = d.cpu_pct + "%";
-      document.getElementById(p + "-cpuBar").style.width = Math.min(100, d.cpu_pct) + "%";
-      document.getElementById(p + "-mem").textContent = d.mem_pct + "%";
-      document.getElementById(p + "-memFrac").textContent = `${d.mem_used}/${d.mem_total} GB`;
-      document.getElementById(p + "-memBar").style.width = Math.min(100, d.mem_pct) + "%";
-      document.getElementById(p + "-disk").textContent = d.disk_pct + "%";
-      document.getElementById(p + "-diskFrac").textContent = `${d.disk_used}/${d.disk_total} GB`;
-      document.getElementById(p + "-diskBar").style.width = Math.min(100, d.disk_pct) + "%";
-      document.getElementById(p + "-temp").textContent = d.temp_c + " °C";
-      document.getElementById(p + "-freq").textContent = d.cpu_freq;
-      document.getElementById(p + "-up").textContent = d.uptime;
-      document.getElementById(p + "-net").textContent = `↓${d.net_rx_kbps} ↑${d.net_tx_kbps} KB/s`;
-      document.getElementById(p + "-netTot").textContent = `${d.net_rx_mb ?? 0} / ${d.net_tx_mb ?? 0} MB`;
-      document.getElementById(p + "-load").textContent = d.load_avg;
-      document.getElementById(p + "-memFree").textContent = d.mem_free + " GB";
-      document.getElementById(p + "-swap").textContent = `${d.swap_used} / ${d.swap_total} GB`;
-      document.getElementById(p + "-diskAvail").textContent = d.disk_avail + " GB";
-      h[p].push(d.cpu_pct); if (h[p].length > 16) h[p].shift();
-      drawChart(p + "-chart", h[p]);
-    }
-
-    function tdText(text, cls) { const td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text; return td; }
-    function makeBtn(label, cls, fn) {
-      const b = document.createElement("button"); b.type = "button"; b.className = cls ? `btn ${cls}` : "btn";
-      b.textContent = label; b.addEventListener("click", fn); return b;
-    }
-    function extractPorts(s) { return [...new Set([...(s || "").matchAll(/:(\d+)->/g)].map(x => x[1]))]; }
-    function makeLink(label, port, cls = "btn") {
-      const a = document.createElement("a"); a.className = cls; a.href = `${location.protocol}//${location.hostname || "localhost"}:${port}/`;
-      a.target = "_blank"; a.rel = "noopener"; a.textContent = label; return a;
-    }
-
-    function renderNodes(nodes) {
-      const rows = (nodes || []).map(([name, status, avail, role]) => {
-        const tr = document.createElement("tr");
-        tr.append(tdText(name), tdText(status, "status-ok"), tdText(role || "Worker"));
-        const tdA = document.createElement("td"), sel = document.createElement("select");
-        ["Active", "Drain"].forEach(opt => {
-          const o = document.createElement("option"); o.value = opt.toLowerCase(); o.textContent = opt;
-          if (avail === opt) o.selected = true; sel.appendChild(o);
-        });
-        sel.addEventListener("change", () => setAvail(name, sel.value));
-        tdA.appendChild(sel); tr.appendChild(tdA); return tr;
-      });
-      document.getElementById("nodesBody").replaceChildren(...rows);
-    }
-
-    function renderServices(svcs) {
-      const sideApps = [], svcCards = [];
-      const rows = (svcs || []).map(([name, mode, rep, img, ports]) => {
-        const cur = parseInt((rep || "0").split("/")[0], 10) || 0;
-        const pub = extractPorts(ports);
-        pub.forEach(p => {
-          sideApps.push(makeLink(`${name} :${p} ↗`, p, "nav-item"));
-          const card = document.createElement("a");
-          card.className = "svc-tile"; card.href = `${location.protocol}//${location.hostname || "localhost"}:${p}/`;
-          card.target = "_blank"; card.rel = "noopener";
-          const top = document.createElement("div"); top.className = "svc-tile-top";
-          const s1 = document.createElement("span"); s1.textContent = name;
-          const s2 = document.createElement("span"); s2.textContent = `:${p} ↗`;
-          top.append(s1, s2);
-          const sub = document.createElement("div"); sub.className = "muted";
-          sub.textContent = `${rep} · ${img}`;
-          card.append(top, sub);
-          svcCards.push(card);
-        });
-        const tr = document.createElement("tr"), tdPort = document.createElement("td");
-        if (pub.length) pub.forEach(p => tdPort.appendChild(makeLink(`:${p} ↗`, p))); else tdPort.textContent = "—";
-        tr.append(tdText(name), tdText(rep), tdText(img), tdPort);
-        const tdAct = document.createElement("td"); tdAct.className = "actions";
-        if (mode !== "global") tdAct.append(makeBtn("-", "", () => scaleSvc(name, Math.max(0, cur - 1))), makeBtn("+", "", () => scaleSvc(name, cur + 1)));
-        tdAct.append(makeBtn("Restart", "", () => restartSvc(name)), makeBtn("Logs", "", () => viewLogs(name)), makeBtn("Remove", "btn-danger", () => removeSvc(name)));
-        tr.appendChild(tdAct); return tr;
-      });
-      document.getElementById("svcsBody").replaceChildren(...rows);
-      document.getElementById("sideApps").replaceChildren(...sideApps);
-      document.getElementById("svcCards").replaceChildren(...svcCards);
-    }
-
-    function renderResources(rm) {
-      document.getElementById("stacksBody").replaceChildren(...(rm.stacks || []).map(([n, c]) => {
-        const tr = document.createElement("tr"); tr.append(tdText(n), tdText(c));
-        const td = document.createElement("td"); td.appendChild(makeBtn("Remove", "btn-danger", () => removeStack(n))); tr.appendChild(td); return tr;
-      }));
-      document.getElementById("imgsBody").replaceChildren(...(rm.images || []).map(([repo, id, sz]) => {
-        const tr = document.createElement("tr"); tr.append(tdText(repo), tdText(sz));
-        const td = document.createElement("td"); td.appendChild(makeBtn("Remove", "btn-danger", () => removeImg(id))); tr.appendChild(td); return tr;
-      }));
-      document.getElementById("volsBody").replaceChildren(...(rm.volumes || []).map(([n, drv]) => {
-        const tr = document.createElement("tr"); tr.append(tdText(n), tdText(drv)); return tr;
-      }));
-    }
-
-    async function poll() {
-      try {
-        if (!demoMode) {
-          const r = await fetch("/api/stats");
-          if (r.ok) {
-            const d = await r.json();
-            if (d.manager) updateNode("m", d.manager);
-            if (d.worker) updateNode("w", d.worker);
-            renderNodes(d.swarm_nodes);
-            renderServices(d.swarm_services);
-            renderResources(d);
-            return;
-          }
-        }
-      } catch (e) {}
-      demoMode = true;
-      document.getElementById("modeTag").textContent = "Demo mode (simulated)";
-      const rm = simStats("pi-manager", 4.2, "1200 MHz", 0.30, 38.4);
-      const rw = simStats("pi-worker", 3.1, "1300 MHz", 0.31, 37.6);
-      updateNode("m", rm); updateNode("w", rw);
-      renderNodes(demoState.nodes); renderServices(demoState.services); renderResources(demoState);
-    }
-    poll();
-    setInterval(() => { if (live && !document.hidden) poll(); }, 2000);
-    document.addEventListener("visibilitychange", () => { if (live && !document.hidden) poll(); });
-  </script>
+poll();
+setInterval(() => { if (live && !document.hidden) poll(); }, 2000);
+document.addEventListener("visibilitychange", () => { if (live && !document.hidden) poll(); });
+</script>
 </body>
 </html>

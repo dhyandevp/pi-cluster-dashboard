@@ -107,4 +107,5 @@ class AgentServer(http.server.ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    threading.stack_size(262144)
     AgentServer(("0.0.0.0", 8081), Handler).serve_forever()

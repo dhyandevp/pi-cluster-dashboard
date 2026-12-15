@@ -314,7 +314,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 res = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
             elif parsed.path == "/api/node/availability":
                 node, avail = str(payload.get("node", "")), str(payload.get("availability", ""))
-                if not SAFE_NAME.match(node) or avail not in ("active", "drain"):
+                if not SAFE_NAME.match(node) or avail not in ("active", "pause", "drain"):
                     return self.send_json(400, {"error": "Invalid node or availability"})
                 res = subprocess.run(["docker", "node", "update", "--availability", avail, "--", node], capture_output=True, text=True, timeout=10)
             elif parsed.path == "/api/stack/deploy":
@@ -365,6 +365,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    threading.stack_size(262144)
     p = argparse.ArgumentParser()
     p.add_argument("--demo", action="store_true", help="Run with simulated 2-node cluster data")
     p.add_argument("--port", type=int, default=8080)
