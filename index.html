@@ -6,17 +6,17 @@
   <title>Pi Cluster Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #faf8f5; --surface: #ffffff; --sub: #fdf4eb;
-      --ink: #18181b; --muted: #71717a; --border: #ece7df;
-      --amber: #f97316; --burnt: #c2410c; --peach-soft: #ffedd5;
-      --ok: #15803d; --ok-soft: #f0fdf4; --danger: #dc2626;
+      --ink: #18181b; --muted: #52525b; --border: #ece7df;
+      --amber: #ea580c; --burnt: #c2410c; --peach-soft: #ffedd5;
+      --ok: #15803d; --ok-soft: #f0fdf4; --danger: #b91c1c;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
       background: var(--bg); color: var(--ink); min-height: 100vh;
       font-variant-numeric: tabular-nums; display: flex; line-height: 1.4;
     }
@@ -40,7 +40,7 @@
       transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .nav-item:hover { background: var(--sub); color: var(--ink); }
-    .nav-item.active { background: var(--amber); color: #fff; }
+    .nav-item.active { background: var(--burnt); color: #fff; }
     .main { flex: 1; min-width: 0; padding: 26px 32px 44px; display: flex; flex-direction: column; gap: 22px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .topbar h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
